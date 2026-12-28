@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Core user profile and regional financial preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 2, "pattern": "^[A-Z]{2}$" },
+        "defaultCurrency": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "userType": { "type": "string", "enum": ["individual", "freelancer", "entrepreneur", "msme"] },
+        "filingStatus": { "type": "string", "enum": ["single", "married_joint", "company", "sole_proprietor"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "countryCode", "defaultCurrency", "userType", "createdAt", "updatedAt"]
+    },
+    "CreditWallet": {
+      "title": "CreditWallet",
+      "description": "Tracks the 60-point free trial credit allocation and remaining balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "balance": { "type": "number" },
+        "initialAllocation": { "type": "number" },
+        "totalSpent": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "balance", "initialAllocation", "totalSpent", "updatedAt"]
+    },
+    "CreditLedgerEntry": {
+      "title": "CreditLedgerEntry",
+      "description": "Immutable record of each trial credit grant or spend.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "delta": { "type": "number" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "feature": { "type": "string", "enum": ["trial_grant", "ai_assistant", "tax_estimate", "export_pdf", "export_png", "admin_adjustment"] },
+        "balanceAfter": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "delta", "reason", "feature", "balanceAfter", "createdAt"]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "All-Access subscription status and billing cadence.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planCadence": { "type": "string", "enum": ["weekly", "monthly", "quarterly", "yearly"] },
+        "status": { "type": "string", "enum": ["active", "cancelled"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "renewalDate": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planCadence", "status", "amount", "currency", "startedAt", "renewalDate", "updatedAt"]
+    },
+    "IncomeTransaction": {
+      "title": "IncomeTransaction",
+      "description": "User-recorded income ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "source": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["verified", "needs_review"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "currency", "date", "source", "category", "paymentMethod", "status", "createdAt", "updatedAt"]
+    },
+    "ExpenseTransaction": {
+      "title": "ExpenseTransaction",
+      "description": "User-recorded expense ledger entry with separate tax deductibility flag.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "vendor": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "deductibility": { "type": "string", "enum": ["unreviewed", "deductible", "non_deductible"] },
+        "status": { "type": "string", "enum": ["verified", "needs_review"] },
+        "receiptNote": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "currency", "date", "vendor", "category", "paymentMethod", "deductibility", "status", "createdAt", "updatedAt"]
+    },
+    "TaxAssessment": {
+      "title": "TaxAssessment",
+      "description": "Illustrative multi-jurisdiction tax estimate snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 2, "pattern": "^[A-Z]{2}$" },
+        "taxYear": { "type": "number" },
+        "ruleVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "filingStatus": { "type": "string", "enum": ["single", "married_joint", "company", "sole_proprietor"] },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "declaredIncome": { "type": "number" },
+        "eligibleAdjustments": { "type": "number" },
+        "taxableBasis": { "type": "number" },
+        "estimatedTax": { "type": "number" },
+        "effectiveRate": { "type": "number" },
+        "completeness": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "countryCode", "taxYear", "ruleVersion", "filingStatus", "currency", "declaredIncome", "eligibleAdjustments", "taxableBasis", "estimatedTax", "effectiveRate", "completeness", "createdAt", "updatedAt"]
+    },
+    "CalendarItem": {
+      "title": "CalendarItem",
+      "description": "Compliance reminder and tax filing calendar entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 2, "pattern": "^[A-Z]{2}$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "completed": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "dueDate", "countryCode", "category", "completed", "createdAt", "updatedAt"]
+    },
+    "AiConversationMessage": {
+      "title": "AiConversationMessage",
+      "description": "Message stored inside a user's guided AI assistant conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "recordsUsedCount": { "type": "number" },
+        "ruleVersion": { "type": "string", "maxLength": 40 },
+        "creditCharged": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "createdAt"]
+    },
+    "ExportEvent": {
+      "title": "ExportEvent",
+      "description": "Audit log for CSV, PDF, and PNG dashboard exports.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "format": { "type": "string", "enum": ["CSV", "PDF", "PNG"] },
+        "scope": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "recordCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "format", "scope", "recordCount", "createdAt"]
+    },
+    "TaxRuleMetadata": {
+      "title": "TaxRuleMetadata",
+      "description": "Global tax jurisdiction rule metadata managed by admins.",
+      "type": "object",
+      "properties": {
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 2, "pattern": "^[A-Z]{2}$" },
+        "countryName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "taxYear": { "type": "number" },
+        "ruleVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "effectiveDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "status": { "type": "string", "enum": ["active", "draft", "archived"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["countryCode", "countryName", "taxYear", "ruleVersion", "effectiveDate", "currency", "status", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User profile documents containing PII, accessible strictly by owner or admin."
+    },
+    "/users/{userId}/wallet/{walletId}": {
+      "schema": { "$ref": "CreditWallet" },
+      "description": "Credit wallet initialized to 60 trial points."
+    },
+    "/users/{userId}/creditLedger/{entryId}": {
+      "schema": { "$ref": "CreditLedgerEntry" },
+      "description": "Immutable append-only credit ledger entries."
+    },
+    "/users/{userId}/subscriptions/{subId}": {
+      "schema": { "$ref": "SubscriptionRecord" },
+      "description": "User subscription status across weekly, monthly, quarterly, and yearly cadences."
+    },
+    "/users/{userId}/income/{txId}": {
+      "schema": { "$ref": "IncomeTransaction" },
+      "description": "Income ledger entries scoped to userId."
+    },
+    "/users/{userId}/expenses/{txId}": {
+      "schema": { "$ref": "ExpenseTransaction" },
+      "description": "Expense ledger entries scoped to userId."
+    },
+    "/users/{userId}/taxAssessments/{assessmentId}": {
+      "schema": { "$ref": "TaxAssessment" },
+      "description": "Saved multi-jurisdiction tax estimate snapshots."
+    },
+    "/users/{userId}/calendarItems/{itemId}": {
+      "schema": { "$ref": "CalendarItem" },
+      "description": "Compliance reminder calendar items."
+    },
+    "/users/{userId}/aiConversations/{msgId}": {
+      "schema": { "$ref": "AiConversationMessage" },
+      "description": "Conversational history with the guided AI assistant."
+    },
+    "/users/{userId}/exports/{exportId}": {
+      "schema": { "$ref": "ExportEvent" },
+      "description": "User export audit records."
+    },
+    "/taxRules/{ruleId}": {
+      "schema": { "$ref": "TaxRuleMetadata" },
+      "description": "Tax jurisdiction rule metadata readable by signed-in users and writable only by admins."
+    }
+  }
+}

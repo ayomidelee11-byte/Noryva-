@@ -1,0 +1,687 @@
+{
+  "defaultCountry": "NG",
+  "indicativeNgnRates": {
+    "NGN": 1,
+    "USD": 1520,
+    "CAD": 1110,
+    "CNY": 210,
+    "GBP": 1924
+  },
+  "profiles": [
+    {
+      "code": "NG",
+      "isoCode": "NG",
+      "isPrimary": true,
+      "countryName": "Nigeria",
+      "currency": "NGN",
+      "symbol": "₦",
+      "locale": "en-NG",
+      "decimals": 0,
+      "roundingMode": "nearest_unit",
+      "taxYear": 2026,
+      "ruleVersion": "NG-NTA2025-2026.1",
+      "effectiveDate": "2026-01-01",
+      "actTitle": "Nigeria Tax Act 2025 (effective Jan 1, 2026)",
+      "authorityName": "NRS / State IRS",
+      "authorityDisclaimer": "Estimate only; verify against NRS/State IRS before filing. Reflects simplified 2026 PAYE bands (₦0–₦800,000 zero-rate band through 25%), statutory deductions, and capped rent relief.",
+      "excelHeaders": {
+        "stream": "Income Source / PAYE Line",
+        "income": "Gross Annual Income",
+        "deduction": "Reliefs / Pension / NHF",
+        "taxable": "Chargeable Income",
+        "rate": "Effective / Band Rate (%)",
+        "tax": "PAYE Tax Payable",
+        "net": "Net Take-Home"
+      },
+      "zeroRateThreshold": 800000,
+      "rentReliefRate": 0.2,
+      "rentReliefCap": 500000,
+      "pensionDefaultRate": 0.08,
+      "nhfDefaultRate": 0.025,
+      "citCheck": {
+        "turnoverThreshold": 100000000,
+        "fixedAssetThreshold": 250000000,
+        "smallCompanyRate": 0,
+        "standardRate": 0.3,
+        "label": "Small-Company CIT Eligibility Check (₦100M turnover / ₦250M fixed-asset thresholds)"
+      },
+      "brackets": [
+        {
+          "min": 0,
+          "max": 800000,
+          "rate": 0,
+          "label": "First ₦800,000 (0%)"
+        },
+        {
+          "min": 800000,
+          "max": 3000000,
+          "rate": 0.15,
+          "label": "Next ₦2,200,000 (15%)"
+        },
+        {
+          "min": 3000000,
+          "max": 12000000,
+          "rate": 0.18,
+          "label": "Next ₦9,000,000 (18%)"
+        },
+        {
+          "min": 12000000,
+          "max": 25000000,
+          "rate": 0.21,
+          "label": "Next ₦13,000,000 (21%)"
+        },
+        {
+          "min": 25000000,
+          "max": 50000000,
+          "rate": 0.23,
+          "label": "Next ₦25,000,000 (23%)"
+        },
+        {
+          "min": 50000000,
+          "max": null,
+          "rate": 0.25,
+          "label": "Above ₦50,000,000 (25%)"
+        }
+      ],
+      "sampleRows": [
+        {
+          "id": "ng1",
+          "label": "Base Salary / Executive Pay",
+          "income": 12000000,
+          "deduction": 960000,
+          "taxRate": 18
+        },
+        {
+          "id": "ng2",
+          "label": "Consulting & Advisory Retainers",
+          "income": 6500000,
+          "deduction": 500000,
+          "taxRate": 18
+        },
+        {
+          "id": "ng3",
+          "label": "Annual Performance Bonus",
+          "income": 2500000,
+          "deduction": 200000,
+          "taxRate": 21
+        },
+        {
+          "id": "ng4",
+          "label": "Digital Product / Side Business",
+          "income": 3200000,
+          "deduction": 350000,
+          "taxRate": 15
+        }
+      ]
+    },
+    {
+      "code": "UK",
+      "isoCode": "GB",
+      "isPrimary": false,
+      "countryName": "United Kingdom",
+      "currency": "GBP",
+      "symbol": "£",
+      "locale": "en-GB",
+      "decimals": 2,
+      "roundingMode": "two_decimals",
+      "taxYear": 2026,
+      "ruleVersion": "UK-HMRC-2026.1",
+      "effectiveDate": "2026-04-06",
+      "actTitle": "HMRC 2026/27 Income Tax Bands (rUK / Scotland)",
+      "authorityName": "HMRC / Revenue Scotland",
+      "authorityDisclaimer": "Estimate only; verify against HMRC or Revenue Scotland before filing. Personal Allowance tapers by £1 for every £2 earned over £100,000.",
+      "excelHeaders": {
+        "stream": "Income Source / Self Assessment",
+        "income": "Gross Annual Income",
+        "deduction": "Pension / Allowable Costs",
+        "taxable": "Taxable Income",
+        "rate": "Band Rate (%)",
+        "tax": "Income Tax + NI",
+        "net": "Net Take-Home"
+      },
+      "personalAllowance": 12570,
+      "personalAllowanceTaperStart": 100000,
+      "nationalInsurance": {
+        "primaryThreshold": 12570,
+        "upperEarningsLimit": 50270,
+        "mainRate": 0.08,
+        "upperRate": 0.02
+      },
+      "regions": [
+        {
+          "id": "ruk",
+          "label": "England, Wales & NI",
+          "brackets": [
+            {
+              "min": 0,
+              "max": 37700,
+              "rate": 0.2,
+              "label": "20% Basic Rate"
+            },
+            {
+              "min": 37700,
+              "max": 112570,
+              "rate": 0.4,
+              "label": "40% Higher Rate"
+            },
+            {
+              "min": 112570,
+              "max": null,
+              "rate": 0.45,
+              "label": "45% Additional Rate"
+            }
+          ]
+        },
+        {
+          "id": "scotland",
+          "label": "Scotland",
+          "brackets": [
+            {
+              "min": 0,
+              "max": 2827,
+              "rate": 0.19,
+              "label": "19% Starter Rate"
+            },
+            {
+              "min": 2827,
+              "max": 14921,
+              "rate": 0.2,
+              "label": "20% Basic Rate"
+            },
+            {
+              "min": 14921,
+              "max": 31092,
+              "rate": 0.21,
+              "label": "21% Intermediate"
+            },
+            {
+              "min": 31092,
+              "max": 62430,
+              "rate": 0.42,
+              "label": "42% Higher Rate"
+            },
+            {
+              "min": 62430,
+              "max": 112570,
+              "rate": 0.45,
+              "label": "45% Advanced Rate"
+            },
+            {
+              "min": 112570,
+              "max": null,
+              "rate": 0.48,
+              "label": "48% Top Rate"
+            }
+          ]
+        }
+      ],
+      "brackets": [],
+      "sampleRows": [
+        {
+          "id": "uk1",
+          "label": "PAYE Salary / Contracting",
+          "income": 62000,
+          "deduction": 4960,
+          "taxRate": 20
+        },
+        {
+          "id": "uk2",
+          "label": "Self-Employment Advisory",
+          "income": 18500,
+          "deduction": 2400,
+          "taxRate": 40
+        },
+        {
+          "id": "uk3",
+          "label": "Dividend / Savings Income",
+          "income": 4200,
+          "deduction": 0,
+          "taxRate": 20
+        }
+      ]
+    },
+    {
+      "code": "CA",
+      "isoCode": "CA",
+      "isPrimary": false,
+      "countryName": "Canada",
+      "currency": "CAD",
+      "symbol": "CA$",
+      "locale": "en-CA",
+      "decimals": 2,
+      "roundingMode": "two_decimals",
+      "taxYear": 2026,
+      "ruleVersion": "CA-FEDPROV-2026.1",
+      "effectiveDate": "2026-01-01",
+      "actTitle": "CRA 2026 Federal + Provincial Estimate",
+      "authorityName": "CRA / Provincial Revenue",
+      "authorityDisclaimer": "Estimate only; verify against CRA and your provincial or territorial tax authority before filing. Provincial add-ons are simplified effective estimates.",
+      "excelHeaders": {
+        "stream": "Income Source / T1 Line",
+        "income": "Gross Income",
+        "deduction": "RRSP / Deductions",
+        "taxable": "Taxable Income",
+        "rate": "Combined Rate (%)",
+        "tax": "Federal + Prov. Tax",
+        "net": "Net Balance"
+      },
+      "basicPersonalAmount": 16129,
+      "brackets": [
+        {
+          "min": 0,
+          "max": 57375,
+          "rate": 0.15,
+          "label": "15% Federal"
+        },
+        {
+          "min": 57375,
+          "max": 114750,
+          "rate": 0.205,
+          "label": "20.5% Federal"
+        },
+        {
+          "min": 114750,
+          "max": 177882,
+          "rate": 0.26,
+          "label": "26% Federal"
+        },
+        {
+          "min": 177882,
+          "max": 253414,
+          "rate": 0.29,
+          "label": "29% Federal"
+        },
+        {
+          "min": 253414,
+          "max": null,
+          "rate": 0.33,
+          "label": "33% Federal"
+        }
+      ],
+      "provinces": [
+        {
+          "code": "ON",
+          "name": "Ontario",
+          "estEffectiveRate": 0.085,
+          "note": "Ontario simplified provincial rate (~5.05%–13.16%)"
+        },
+        {
+          "code": "BC",
+          "name": "British Columbia",
+          "estEffectiveRate": 0.078,
+          "note": "BC simplified provincial rate (~5.06%–20.5%)"
+        },
+        {
+          "code": "AB",
+          "name": "Alberta",
+          "estEffectiveRate": 0.095,
+          "note": "Alberta simplified provincial rate (~8%–15%)"
+        },
+        {
+          "code": "QC",
+          "name": "Quebec",
+          "estEffectiveRate": 0.145,
+          "note": "Quebec separate return simplified rate (before federal abatement)"
+        },
+        {
+          "code": "MB",
+          "name": "Manitoba",
+          "estEffectiveRate": 0.115,
+          "note": "Manitoba simplified provincial rate"
+        },
+        {
+          "code": "SK",
+          "name": "Saskatchewan",
+          "estEffectiveRate": 0.105,
+          "note": "Saskatchewan simplified provincial rate"
+        },
+        {
+          "code": "NS",
+          "name": "Nova Scotia",
+          "estEffectiveRate": 0.128,
+          "note": "Nova Scotia simplified provincial rate"
+        },
+        {
+          "code": "NB",
+          "name": "New Brunswick",
+          "estEffectiveRate": 0.118,
+          "note": "New Brunswick simplified provincial rate"
+        },
+        {
+          "code": "NL",
+          "name": "Newfoundland & Labrador",
+          "estEffectiveRate": 0.125,
+          "note": "NL simplified provincial rate"
+        },
+        {
+          "code": "PE",
+          "name": "Prince Edward Island",
+          "estEffectiveRate": 0.122,
+          "note": "PEI simplified provincial rate"
+        },
+        {
+          "code": "TERR",
+          "name": "Yukon / NWT / Nunavut",
+          "estEffectiveRate": 0.068,
+          "note": "Northern territories simplified rate"
+        }
+      ],
+      "sampleRows": [
+        {
+          "id": "ca1",
+          "label": "T4 Employment Income",
+          "income": 85000,
+          "deduction": 9500,
+          "taxRate": 24
+        },
+        {
+          "id": "ca2",
+          "label": "Freelance Consulting (T2125)",
+          "income": 22000,
+          "deduction": 3800,
+          "taxRate": 26
+        },
+        {
+          "id": "ca3",
+          "label": "Investment Income",
+          "income": 4500,
+          "deduction": 0,
+          "taxRate": 15
+        }
+      ]
+    },
+    {
+      "code": "CN",
+      "isoCode": "CN",
+      "isPrimary": false,
+      "countryName": "China",
+      "currency": "CNY",
+      "symbol": "¥",
+      "locale": "zh-CN",
+      "decimals": 2,
+      "roundingMode": "nearest_unit",
+      "taxYear": 2026,
+      "ruleVersion": "CN-IIT-2026.1",
+      "effectiveDate": "2026-01-01",
+      "actTitle": "STA Individual Income Tax (Comprehensive Income)",
+      "authorityName": "State Taxation Administration (STA)",
+      "authorityDisclaimer": "Estimate only; verify against the State Taxation Administration (STA) or local tax bureau before filing. Reflects annual standard deduction and 7 progressive brackets.",
+      "excelHeaders": {
+        "stream": "Income Source / Comprehensive Line",
+        "income": "Gross Annual Income",
+        "deduction": "Social Ins. & Special Deductions",
+        "taxable": "Taxable Income",
+        "rate": "IIT Rate (%)",
+        "tax": "IIT Payable",
+        "net": "Net Take-Home"
+      },
+      "standardDeduction": 60000,
+      "brackets": [
+        {
+          "min": 0,
+          "max": 36000,
+          "rate": 0.03,
+          "label": "3% Band (≤ ¥36k)"
+        },
+        {
+          "min": 36000,
+          "max": 144000,
+          "rate": 0.1,
+          "label": "10% Band (¥36k–¥144k)"
+        },
+        {
+          "min": 144000,
+          "max": 300000,
+          "rate": 0.2,
+          "label": "20% Band (¥144k–¥300k)"
+        },
+        {
+          "min": 300000,
+          "max": 420000,
+          "rate": 0.25,
+          "label": "25% Band (¥300k–¥420k)"
+        },
+        {
+          "min": 420000,
+          "max": 660000,
+          "rate": 0.3,
+          "label": "30% Band (¥420k–¥660k)"
+        },
+        {
+          "min": 660000,
+          "max": 960000,
+          "rate": 0.35,
+          "label": "35% Band (¥660k–¥960k)"
+        },
+        {
+          "min": 960000,
+          "max": null,
+          "rate": 0.45,
+          "label": "45% Top Band (> ¥960k)"
+        }
+      ],
+      "sampleRows": [
+        {
+          "id": "cn1",
+          "label": "Annual Salary & Wages",
+          "income": 320000,
+          "deduction": 48000,
+          "taxRate": 20
+        },
+        {
+          "id": "cn2",
+          "label": "Labor Remuneration & Advisory",
+          "income": 85000,
+          "deduction": 12000,
+          "taxRate": 10
+        },
+        {
+          "id": "cn3",
+          "label": "Year-End Bonus (Comprehensive)",
+          "income": 45000,
+          "deduction": 0,
+          "taxRate": 10
+        }
+      ]
+    },
+    {
+      "code": "US",
+      "isoCode": "US",
+      "isPrimary": false,
+      "countryName": "United States",
+      "currency": "USD",
+      "symbol": "$",
+      "locale": "en-US",
+      "decimals": 2,
+      "roundingMode": "two_decimals",
+      "taxYear": 2026,
+      "ruleVersion": "US-FED-2026.1",
+      "effectiveDate": "2026-01-01",
+      "actTitle": "IRS 2026 Illustrative Federal Schedule",
+      "authorityName": "IRS / State Dept. of Revenue",
+      "authorityDisclaimer": "Estimate only; verify against IRS and applicable state tax authorities before filing. State tax is entered as an optional flat rate.",
+      "excelHeaders": {
+        "stream": "Income Source / 1040 Line",
+        "income": "Gross Income",
+        "deduction": "Pre-Tax Deductions",
+        "taxable": "Taxable Income",
+        "rate": "Tax Rate (%)",
+        "tax": "Federal + State Tax",
+        "net": "Net Balance"
+      },
+      "filingStatuses": [
+        {
+          "id": "single",
+          "label": "Single",
+          "standardDeduction": 15000,
+          "brackets": [
+            {
+              "min": 0,
+              "max": 11925,
+              "rate": 0.1,
+              "label": "10% Federal"
+            },
+            {
+              "min": 11925,
+              "max": 48475,
+              "rate": 0.12,
+              "label": "12% Federal"
+            },
+            {
+              "min": 48475,
+              "max": 103350,
+              "rate": 0.22,
+              "label": "22% Federal"
+            },
+            {
+              "min": 103350,
+              "max": 197300,
+              "rate": 0.24,
+              "label": "24% Federal"
+            },
+            {
+              "min": 197300,
+              "max": 250525,
+              "rate": 0.32,
+              "label": "32% Federal"
+            },
+            {
+              "min": 250525,
+              "max": 626350,
+              "rate": 0.35,
+              "label": "35% Federal"
+            },
+            {
+              "min": 626350,
+              "max": null,
+              "rate": 0.37,
+              "label": "37% Federal"
+            }
+          ]
+        },
+        {
+          "id": "married_joint",
+          "label": "Married Filing Jointly",
+          "standardDeduction": 30000,
+          "brackets": [
+            {
+              "min": 0,
+              "max": 23850,
+              "rate": 0.1,
+              "label": "10% Federal"
+            },
+            {
+              "min": 23850,
+              "max": 96950,
+              "rate": 0.12,
+              "label": "12% Federal"
+            },
+            {
+              "min": 96950,
+              "max": 206700,
+              "rate": 0.22,
+              "label": "22% Federal"
+            },
+            {
+              "min": 206700,
+              "max": 394600,
+              "rate": 0.24,
+              "label": "24% Federal"
+            },
+            {
+              "min": 394600,
+              "max": 501050,
+              "rate": 0.32,
+              "label": "32% Federal"
+            },
+            {
+              "min": 501050,
+              "max": 751600,
+              "rate": 0.35,
+              "label": "35% Federal"
+            },
+            {
+              "min": 751600,
+              "max": null,
+              "rate": 0.37,
+              "label": "37% Federal"
+            }
+          ]
+        },
+        {
+          "id": "head_household",
+          "label": "Head of Household",
+          "standardDeduction": 22500,
+          "brackets": [
+            {
+              "min": 0,
+              "max": 17000,
+              "rate": 0.1,
+              "label": "10% Federal"
+            },
+            {
+              "min": 17000,
+              "max": 64850,
+              "rate": 0.12,
+              "label": "12% Federal"
+            },
+            {
+              "min": 64850,
+              "max": 103350,
+              "rate": 0.22,
+              "label": "22% Federal"
+            },
+            {
+              "min": 103350,
+              "max": 197300,
+              "rate": 0.24,
+              "label": "24% Federal"
+            },
+            {
+              "min": 197300,
+              "max": 250500,
+              "rate": 0.32,
+              "label": "32% Federal"
+            },
+            {
+              "min": 250500,
+              "max": 626350,
+              "rate": 0.35,
+              "label": "35% Federal"
+            },
+            {
+              "min": 626350,
+              "max": null,
+              "rate": 0.37,
+              "label": "37% Federal"
+            }
+          ]
+        }
+      ],
+      "brackets": [],
+      "sampleRows": [
+        {
+          "id": "us1",
+          "label": "W-2 Salary / Base Compensation",
+          "income": 92000,
+          "deduction": 12000,
+          "taxRate": 22
+        },
+        {
+          "id": "us2",
+          "label": "1099 Consulting & Advisory",
+          "income": 28500,
+          "deduction": 4200,
+          "taxRate": 24
+        },
+        {
+          "id": "us3",
+          "label": "Dividends & Treasury Interest",
+          "income": 5400,
+          "deduction": 0,
+          "taxRate": 15
+        }
+      ]
+    }
+  ]
+}

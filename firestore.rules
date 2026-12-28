@@ -1,0 +1,398 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'ayomidelee11@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val.size() == 3 && val.matches('^[A-Z]{3}$');
+    }
+
+    function isValidCountry(val) {
+      return val is string && val.size() == 2 && val.matches('^[A-Z]{2}$');
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'countryCode', 'defaultCurrency', 'userType', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'countryCode', 'defaultCurrency', 'userType', 'filingStatus', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && isValidCountry(data.countryCode)
+        && isValidCurrency(data.defaultCurrency)
+        && data.userType in ['individual', 'freelancer', 'entrepreneur', 'msme']
+        && (!('filingStatus' in data) || data.filingStatus in ['single', 'married_joint', 'company', 'sole_proprietor'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCreditWallet(data, userId) {
+      return data.keys().hasAll(['userId', 'balance', 'initialAllocation', 'totalSpent', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'balance', 'initialAllocation', 'totalSpent', 'updatedAt'])
+        && data.userId == userId
+        && data.balance is number && data.balance >= 0 && data.balance <= 100000
+        && data.initialAllocation is number && data.initialAllocation == 60
+        && data.totalSpent is number && data.totalSpent >= 0 && data.totalSpent <= 100000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCreditLedger(data, userId) {
+      return data.keys().hasAll(['userId', 'delta', 'reason', 'feature', 'balanceAfter', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'delta', 'reason', 'feature', 'balanceAfter', 'createdAt'])
+        && data.userId == userId
+        && data.delta is number && data.delta >= -100 && data.delta <= 10000
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 160
+        && data.feature in ['trial_grant', 'ai_assistant', 'tax_estimate', 'export_pdf', 'export_png', 'admin_adjustment']
+        && data.balanceAfter is number && data.balanceAfter >= 0 && data.balanceAfter <= 100000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll(['userId', 'planCadence', 'status', 'amount', 'currency', 'startedAt', 'renewalDate', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'planCadence', 'status', 'amount', 'currency', 'startedAt', 'renewalDate', 'updatedAt'])
+        && data.userId == userId
+        && data.planCadence in ['weekly', 'monthly', 'quarterly', 'yearly']
+        && data.status in ['active', 'cancelled']
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000
+        && isValidCurrency(data.currency)
+        && data.startedAt is timestamp
+        && data.renewalDate is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncome(data, userId) {
+      return data.keys().hasAll(['userId', 'amount', 'currency', 'date', 'source', 'category', 'paymentMethod', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'amount', 'currency', 'date', 'source', 'category', 'paymentMethod', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && isValidCurrency(data.currency)
+        && isValidDateString(data.date)
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 64
+        && data.status in ['verified', 'needs_review']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data, userId) {
+      return data.keys().hasAll(['userId', 'amount', 'currency', 'date', 'vendor', 'category', 'paymentMethod', 'deductibility', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'amount', 'currency', 'date', 'vendor', 'category', 'paymentMethod', 'deductibility', 'status', 'receiptNote', 'notes', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && isValidCurrency(data.currency)
+        && isValidDateString(data.date)
+        && data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 64
+        && data.deductibility in ['unreviewed', 'deductible', 'non_deductible']
+        && data.status in ['verified', 'needs_review']
+        && (!('receiptNote' in data) || (data.receiptNote is string && data.receiptNote.size() <= 200))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTaxAssessment(data, userId) {
+      return data.keys().hasAll(['userId', 'countryCode', 'taxYear', 'ruleVersion', 'filingStatus', 'currency', 'declaredIncome', 'eligibleAdjustments', 'taxableBasis', 'estimatedTax', 'effectiveRate', 'completeness', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'countryCode', 'taxYear', 'ruleVersion', 'filingStatus', 'currency', 'declaredIncome', 'eligibleAdjustments', 'taxableBasis', 'estimatedTax', 'effectiveRate', 'completeness', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && isValidCountry(data.countryCode)
+        && data.taxYear is number && data.taxYear >= 2020 && data.taxYear <= 2035
+        && data.ruleVersion is string && data.ruleVersion.size() >= 1 && data.ruleVersion.size() <= 40
+        && data.filingStatus in ['single', 'married_joint', 'company', 'sole_proprietor']
+        && isValidCurrency(data.currency)
+        && data.declaredIncome is number && data.declaredIncome >= 0 && data.declaredIncome <= 10000000000
+        && data.eligibleAdjustments is number && data.eligibleAdjustments >= 0 && data.eligibleAdjustments <= 10000000000
+        && data.taxableBasis is number && data.taxableBasis >= 0 && data.taxableBasis <= 10000000000
+        && data.estimatedTax is number && data.estimatedTax >= 0 && data.estimatedTax <= 10000000000
+        && data.effectiveRate is number && data.effectiveRate >= 0 && data.effectiveRate <= 100
+        && data.completeness is number && data.completeness >= 0 && data.completeness <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalendarItem(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'dueDate', 'countryCode', 'category', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'dueDate', 'countryCode', 'category', 'completed', 'notes', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isValidDateString(data.dueDate)
+        && isValidCountry(data.countryCode)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.completed is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiMessage(data, userId) {
+      return data.keys().hasAll(['userId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'role', 'content', 'recordsUsedCount', 'ruleVersion', 'creditCharged', 'createdAt'])
+        && data.userId == userId
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+        && (!('recordsUsedCount' in data) || (data.recordsUsedCount is number && data.recordsUsedCount >= 0 && data.recordsUsedCount <= 100000))
+        && (!('ruleVersion' in data) || (data.ruleVersion is string && data.ruleVersion.size() <= 40))
+        && (!('creditCharged' in data) || (data.creditCharged is number && data.creditCharged >= 0 && data.creditCharged <= 20))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExportEvent(data, userId) {
+      return data.keys().hasAll(['userId', 'format', 'scope', 'recordCount', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'format', 'scope', 'recordCount', 'createdAt'])
+        && data.userId == userId
+        && data.format in ['CSV', 'PDF', 'PNG']
+        && data.scope is string && data.scope.size() >= 1 && data.scope.size() <= 80
+        && data.recordCount is number && data.recordCount >= 0 && data.recordCount <= 100000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTaxRule(data) {
+      return data.keys().hasAll(['countryCode', 'countryName', 'taxYear', 'ruleVersion', 'effectiveDate', 'currency', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['countryCode', 'countryName', 'taxYear', 'ruleVersion', 'effectiveDate', 'currency', 'status', 'updatedAt'])
+        && isValidCountry(data.countryCode)
+        && data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 80
+        && data.taxYear is number && data.taxYear >= 2020 && data.taxYear <= 2035
+        && data.ruleVersion is string && data.ruleVersion.size() >= 1 && data.ruleVersion.size() <= 40
+        && isValidDateString(data.effectiveDate)
+        && isValidCurrency(data.currency)
+        && data.status in ['active', 'draft', 'archived']
+        && data.updatedAt is timestamp;
+    }
+
+    // Users collection (PII isolated strictly to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isVerified() && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'countryCode', 'defaultCurrency', 'userType', 'filingStatus', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      // Credit Wallet (initialized to 60 points; users can only deduct, admins can adjust)
+      match /wallet/{walletId} {
+        allow get: if isValidId(userId) && isValidId(walletId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(walletId) && isVerified() && isOwner(userId)
+          && isValidCreditWallet(incoming(), userId)
+          && incoming().balance == 60
+          && incoming().totalSpent == 0
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(walletId) && isValidCreditWallet(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().initialAllocation == existing().initialAllocation
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isVerified() && isOwner(userId)
+              && incoming().balance <= existing().balance
+              && incoming().totalSpent >= existing().totalSpent
+              && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'totalSpent', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+
+      // Immutable Credit Ledger
+      match /creditLedger/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(entryId) && isValidCreditLedger(incoming(), userId)
+          && incoming().createdAt == request.time
+          && (
+            isAdmin() ||
+            (isVerified() && isOwner(userId) && (incoming().feature == 'trial_grant' && incoming().delta == 60 || incoming().delta <= 0))
+          );
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Subscriptions
+      match /subscriptions/{subId} {
+        allow get: if isValidId(userId) && isValidId(subId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(subId) && isVerified() && isOwner(userId)
+          && isValidSubscription(incoming(), userId)
+          && incoming().startedAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(subId) && isValidSubscription(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isVerified() && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['planCadence', 'status', 'amount', 'currency', 'renewalDate', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+
+      // Income Transactions
+      match /income/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(txId) && isVerified() && isOwner(userId)
+          && isValidIncome(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(txId) && isValidIncome(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isVerified() && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'currency', 'date', 'source', 'category', 'paymentMethod', 'status', 'notes', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(txId) && ((isVerified() && isOwner(userId)) || isAdmin());
+      }
+
+      // Expense Transactions
+      match /expenses/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(txId) && isVerified() && isOwner(userId)
+          && isValidExpense(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(txId) && isValidExpense(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isVerified() && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'currency', 'date', 'vendor', 'category', 'paymentMethod', 'deductibility', 'status', 'receiptNote', 'notes', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(txId) && ((isVerified() && isOwner(userId)) || isAdmin());
+      }
+
+      // Tax Assessments
+      match /taxAssessments/{assessmentId} {
+        allow get: if isValidId(userId) && isValidId(assessmentId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(assessmentId) && isVerified() && isOwner(userId)
+          && isValidTaxAssessment(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(assessmentId) && isValidTaxAssessment(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isVerified() && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['countryCode', 'taxYear', 'ruleVersion', 'filingStatus', 'currency', 'declaredIncome', 'eligibleAdjustments', 'taxableBasis', 'estimatedTax', 'effectiveRate', 'completeness', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(assessmentId) && ((isVerified() && isOwner(userId)) || isAdmin());
+      }
+
+      // Calendar Items
+      match /calendarItems/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(itemId) && isVerified() && isOwner(userId)
+          && isValidCalendarItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(itemId) && isValidCalendarItem(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isVerified() && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'dueDate', 'countryCode', 'category', 'completed', 'notes', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(itemId) && ((isVerified() && isOwner(userId)) || isAdmin());
+      }
+
+      // AI Conversation History
+      match /aiConversations/{msgId} {
+        allow get: if isValidId(userId) && isValidId(msgId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(msgId) && isVerified() && isOwner(userId)
+          && isValidAiMessage(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(msgId) && ((isVerified() && isOwner(userId)) || isAdmin());
+      }
+
+      // Export Events
+      match /exports/{exportId} {
+        allow get: if isValidId(userId) && isValidId(exportId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(exportId) && isVerified() && isOwner(userId)
+          && isValidExportEvent(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Tax rule metadata (readable by authenticated users, writable only by admin)
+    match /taxRules/{ruleId} {
+      allow get: if isValidId(ruleId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(ruleId) && isAdmin() && isValidTaxRule(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(ruleId) && isAdmin();
+    }
+
+    // Admins allowlist (read-only by self or admin; managed externally via console)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Test connection path
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+  }
+}

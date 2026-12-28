@@ -1,0 +1,6 @@
+{
+  "name": "Noryva",
+  "description": "Global AI-powered financial intelligence and multi-jurisdiction tax management platform for individuals, freelancers, and MSMEs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

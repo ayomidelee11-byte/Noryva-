@@ -1,0 +1,450 @@
+import { lazy, Suspense, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BookmarkCheck,
+  CheckCircle2,
+  Loader2,
+} from 'lucide-react';
+import {
+  JURISDICTION_LIST,
+  TAX_RULES,
+  type TaxCalculationResult,
+} from '@/src/lib/taxEngine';
+import { convertCurrency, formatCurrency } from '@/src/lib/currency';
+import type {
+  CountryCode,
+  ExpenseTransaction,
+  FilingStatus,
+  IncomeTransaction,
+  TaxAssessment,
+  TaxRuleMetadata,
+  UserProfile,
+} from '@/src/types';
+
+const LazyTaxAnalysisSheet = lazy(() => import('@/src/components/TaxAnalysisSheet'));
+
+interface TaxCentreViewProps {
+  profile: UserProfile;
+  income: IncomeTransaction[];
+  expenses: ExpenseTransaction[];
+  taxEstimate: TaxCalculationResult;
+  completeness: number;
+  liveRules: TaxRuleMetadata[];
+  savedAssessments: TaxAssessment[];
+  onUpdateProfile: (patch: Partial<Pick<UserProfile, 'countryCode' | 'filingStatus'>>) => Promise<void>;
+  onSaveAssessment: () => Promise<void>;
+  onNavigate: (tab: 'income' | 'expenses') => void;
+}
+
+const STEPS = [
+  { num: 1, title: 'Profile' },
+  { num: 2, title: 'Income' },
+  { num: 3, title: 'Review' },
+  { num: 4, title: 'Estimate' },
+] as const;
+
+export function TaxCentreView({
+  profile,
+  income,
+  expenses,
+  taxEstimate,
+  completeness,
+  liveRules,
+  savedAssessments,
+  onUpdateProfile,
+  onSaveAssessment,
+  onNavigate,
+}: TaxCentreViewProps) {
+  const [step, setStep] = useState<number>(1);
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const activeRule = TAX_RULES[profile.countryCode] || TAX_RULES.US;
+  const serverRuleMeta = liveRules.find((r) => r.countryCode === profile.countryCode && r.status === 'active');
+
+  const needsReviewIncome = income.filter((i) => i.status === 'needs_review').length;
+  const needsReviewExpenses = expenses.filter((e) => e.status === 'needs_review').length;
+  const unreviewedDeductibility = expenses.filter((e) => e.deductibility === 'unreviewed').length;
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSavedNotice(null);
+    try {
+      await onSaveAssessment();
+      setSavedNotice(`Saved snapshot under rule version ${taxEstimate.ruleVersion}.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+            Multi-Jurisdiction Tax Centre
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+            {activeRule.countryName} · Tax Year {activeRule.taxYear} · Rule Version {serverRuleMeta?.ruleVersion || activeRule.ruleVersion}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl px-4 py-2.5">
+          <div>
+            <p className="text-[11px] text-[var(--text-secondary)]">Assessment Completeness</p>
+            <p className="font-display text-base font-bold text-[var(--text-primary)] tabular-nums">{completeness}%</p>
+          </div>
+          <div className="w-24 h-2 bg-[var(--bg-panel-subtle)] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-[#EAB308] rounded-full transition-all duration-300"
+              style={{ width: `${completeness}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Mandatory Disclaimer Banner */}
+      <div className="bg-[#EAB308]/10 border border-[#EAB308]/35 rounded-xl px-4 py-3 flex items-start gap-3 text-xs text-[#92400E] dark:text-[#FDE68A]">
+        <AlertTriangle className="w-4 h-4 text-[#D97706] dark:text-[#FBBF24] shrink-0 mt-0.5" />
+        <span>
+          <strong>Estimate only — not a government portal or legal filing.</strong> Figures below are deterministic illustrative estimates calculated from simplified schedule metadata ({serverRuleMeta?.ruleVersion || activeRule.ruleVersion}). Confirm final obligations with a qualified tax advisor.
+        </span>
+      </div>
+
+      {/* Guided 4-Step Workflow Tabs */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-1.5">
+        {STEPS.map((s) => {
+          const isActive = step === s.num;
+          const isDone = step > s.num;
+          return (
+            <button
+              key={s.num}
+              type="button"
+              onClick={() => setStep(s.num)}
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-[#EAB308] text-[#0F172A] font-semibold'
+                  : isDone
+                    ? 'bg-[var(--bg-panel-subtle)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-panel-subtle)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span className="text-xs tabular-nums">{s.num}.</span>
+              <span>{s.title}</span>
+              {isDone && <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Step Content */}
+      <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6">
+        {step === 1 && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">1. Select Jurisdiction &amp; Profile</h2>
+              <p className="text-sm text-[var(--text-secondary)] mt-1">
+                Choose the country schedule and filing status to evaluate your illustrative tax position.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl">
+              <label className="block">
+                <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Country / Jurisdiction</span>
+                <select
+                  value={profile.countryCode}
+                  onChange={(e) => onUpdateProfile({ countryCode: e.target.value as CountryCode })}
+                  className="w-full h-11 px-3 text-sm bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
+                >
+                  {JURISDICTION_LIST.map((j) => (
+                    <option key={j.countryCode} value={j.countryCode}>
+                      {j.countryName} ({j.countryCode}) — {j.currency}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Filing Status</span>
+                <select
+                  value={profile.filingStatus}
+                  onChange={(e) => onUpdateProfile({ filingStatus: e.target.value as FilingStatus })}
+                  className="w-full h-11 px-3 text-sm bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
+                >
+                  <option value="single">Individual / Single</option>
+                  <option value="married_joint">Married / Joint Filing</option>
+                  <option value="sole_proprietor">Sole Proprietor / Freelancer</option>
+                  <option value="company">Registered Company (MSME)</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] p-4 text-xs text-[var(--text-secondary)] space-y-1.5 max-w-2xl">
+              <p className="font-semibold text-[var(--text-primary)]">Active Rule Metadata</p>
+              <p>Reference Schedule: {activeRule.authorityName}</p>
+              <p>Rule Version: {serverRuleMeta?.ruleVersion || activeRule.ruleVersion} · Effective {serverRuleMeta?.effectiveDate || activeRule.effectiveDate}</p>
+              <p className="tabular-nums">Standard Allowance Applied: {formatCurrency(taxEstimate.standardAllowance, taxEstimate.currency)}</p>
+            </div>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">2. Declared Income Summary</h2>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">
+                  Income is automatically aggregated and converted into {taxEstimate.currency} using reference FX rates.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('income')}
+                className="text-xs font-semibold text-[var(--accent-cobalt)] hover:underline cursor-pointer"
+              >
+                Manage Income Ledger
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Total Income Entries</p>
+                <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-1">{income.length}</p>
+              </div>
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Declared Income ({taxEstimate.currency})</p>
+                <p className="font-display text-2xl font-bold text-[#10B981] tabular-nums mt-1">
+                  {formatCurrency(taxEstimate.declaredIncome, taxEstimate.currency)}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Entries Needing Review</p>
+                <p className={`font-display text-2xl font-bold tabular-nums mt-1 ${needsReviewIncome > 0 ? 'text-[#D97706] dark:text-[#FBBF24]' : 'text-[#10B981]'}`}>
+                  {needsReviewIncome}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">3. Review Expenses &amp; Adjustments</h2>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">
+                  Only expenses explicitly marked as potentially deductible enter the eligible adjustments pool.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('expenses')}
+                className="text-xs font-semibold text-[var(--accent-cobalt)] hover:underline cursor-pointer"
+              >
+                Review Expenses
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Eligible Adjustments</p>
+                <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-1">
+                  {formatCurrency(taxEstimate.eligibleAdjustments, taxEstimate.currency)}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Unreviewed Deductibility</p>
+                <p className={`font-display text-2xl font-bold tabular-nums mt-1 ${unreviewedDeductibility > 0 ? 'text-[#D97706] dark:text-[#FBBF24]' : 'text-[#10B981]'}`}>
+                  {unreviewedDeductibility}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Flagged Expenses</p>
+                <p className={`font-display text-2xl font-bold tabular-nums mt-1 ${needsReviewExpenses > 0 ? 'text-[#D97706] dark:text-[#FBBF24]' : 'text-[#10B981]'}`}>
+                  {needsReviewExpenses}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">4. Illustrative Tax Estimate Breakdown</h2>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">
+                  {taxEstimate.countryName} · {taxEstimate.taxYear} · Rule Version {taxEstimate.ruleVersion}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSave}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-60 rounded-lg cursor-pointer shrink-0"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookmarkCheck className="w-4 h-4" />}
+                Save Estimate Snapshot
+              </button>
+            </div>
+
+            {savedNotice && (
+              <div className="p-3 text-xs font-medium text-[#047857] dark:text-[#6EE7B7] bg-[#10B981]/12 border border-[#10B981]/30 rounded-lg">
+                {savedNotice}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Declared Income</p>
+                <p className="font-display text-xl font-bold text-[var(--text-primary)] tabular-nums mt-1">
+                  {formatCurrency(taxEstimate.declaredIncome, taxEstimate.currency)}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Eligible Adjustments</p>
+                <p className="font-display text-xl font-bold text-[#10B981] tabular-nums mt-1">
+                  -{formatCurrency(taxEstimate.eligibleAdjustments, taxEstimate.currency)}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                <p className="text-xs text-[var(--text-secondary)]">Taxable Basis</p>
+                <p className="font-display text-xl font-bold text-[var(--text-primary)] tabular-nums mt-1">
+                  {formatCurrency(taxEstimate.taxableBasis, taxEstimate.currency)}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-[#101E32] dark:bg-[#1A222D] text-white border border-[#EAB308]/40">
+                <p className="text-xs text-[#CBD5E1]">Estimated Tax ({taxEstimate.effectiveRate.toFixed(1)}%)</p>
+                <p className="font-display text-xl font-bold text-[#EAB308] tabular-nums mt-1">
+                  {formatCurrency(taxEstimate.estimatedTax, taxEstimate.currency)}
+                </p>
+              </div>
+            </div>
+
+            {taxEstimate.bandBreakdown.length > 0 && (
+              <div className="border border-[var(--border-hairline)] rounded-xl overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-[var(--bg-panel-subtle)] text-xs text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
+                    <tr>
+                      <th className="py-2.5 px-4 text-left font-medium">Schedule Band</th>
+                      <th className="py-2.5 px-4 text-right font-medium">Amount in Band</th>
+                      <th className="py-2.5 px-4 text-right font-medium">Rate</th>
+                      <th className="py-2.5 px-4 text-right font-medium">Illustrative Tax</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-hairline)]">
+                    {taxEstimate.bandBreakdown.map((band) => (
+                      <tr key={band.label}>
+                        <td className="py-2.5 px-4 text-[var(--text-primary)]">{band.label}</td>
+                        <td className="py-2.5 px-4 text-right tabular-nums text-[var(--text-primary)]">
+                          {formatCurrency(band.taxableAmount, taxEstimate.currency)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right tabular-nums text-[var(--text-secondary)]">
+                          {(band.rate * 100).toFixed(1)}%
+                        </td>
+                        <td className="py-2.5 px-4 text-right tabular-nums font-medium text-[#EF4444]">
+                          {formatCurrency(band.tax, taxEstimate.currency)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <ul className="text-xs text-[var(--text-secondary)] space-y-1">
+              {taxEstimate.notes.map((note) => (
+                <li key={note}>· {note}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Step Navigation Footer */}
+        <div className="flex items-center justify-between mt-8 pt-5 border-t border-[var(--border-hairline)]">
+          <button
+            type="button"
+            disabled={step === 1}
+            onClick={() => setStep((s) => Math.max(1, s - 1))}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] disabled:opacity-40 rounded-lg cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Previous
+          </button>
+
+          {step < 4 ? (
+            <button
+              type="button"
+              onClick={() => setStep((s) => Math.min(4, s + 1))}
+              className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] rounded-lg cursor-pointer"
+            >
+              Next: {STEPS[step].title}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          ) : (
+            <span className="text-xs text-[var(--text-secondary)]">Rule {taxEstimate.ruleVersion}</span>
+          )}
+        </div>
+      </div>
+
+      {/* Saved Snapshots History */}
+      {savedAssessments.length > 0 && (
+        <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6">
+          <h3 className="font-display text-sm font-bold text-[var(--text-primary)] mb-4">Saved Assessment Snapshots</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
+                <tr>
+                  <th className="py-2 pr-4 text-left font-medium">Jurisdiction</th>
+                  <th className="py-2 pr-4 text-left font-medium">Rule Version</th>
+                  <th className="py-2 pr-4 text-right font-medium">Taxable Basis</th>
+                  <th className="py-2 pr-4 text-right font-medium">Est. Tax</th>
+                  <th className="py-2 text-right font-medium">Completeness</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {savedAssessments.map((snap) => (
+                  <tr key={snap.id}>
+                    <td className="py-2.5 pr-4 font-medium text-[var(--text-primary)]">{snap.countryCode} · {snap.taxYear}</td>
+                    <td className="py-2.5 pr-4 tabular-nums text-[var(--text-secondary)]">{snap.ruleVersion}</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums text-[var(--text-primary)]">{formatCurrency(snap.taxableBasis, snap.currency)}</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums text-[#D97706] dark:text-[#FBBF24] font-medium">{formatCurrency(snap.estimatedTax, snap.currency)}</td>
+                    <td className="py-2.5 text-right tabular-nums text-[#10B981]">{snap.completeness}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {/* Embedded Interactive Excel-Style Tax Analysis Grid */}
+      <Suspense
+        fallback={
+          <div className="h-64 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] flex items-center justify-center text-sm text-[var(--text-secondary)]">
+            Loading Tax Analysis Spreadsheet...
+          </div>
+        }
+      >
+        <LazyTaxAnalysisSheet
+          compactHeader
+          complianceScore={completeness}
+          initialCountry={profile.countryCode}
+          initialCurrency={taxEstimate.currency}
+          initialRows={
+            income.length > 0
+              ? income.slice(0, 12).map((inc) => ({
+                  id: inc.id,
+                  label: inc.source,
+                  income: Math.round(convertCurrency(inc.amount, inc.currency, taxEstimate.currency) * 100) / 100,
+                  deduction: 0,
+                  taxRate: Number(taxEstimate.effectiveRate.toFixed(1)) || 20,
+                }))
+              : undefined
+          }
+        />
+      </Suspense>
+    </div>
+  );
+}

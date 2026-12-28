@@ -1,0 +1,217 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #F7F8FA;
+  --bg-surface-secondary: #E8EDF4;
+  --bg-panel: #FFFFFF;
+  --bg-panel-subtle: #E8EDF4;
+  --bg-header: rgba(247, 248, 250, 0.96);
+  --bg-periwinkle: #DCE5F7;
+  --bg-lavender: #ECE9FF;
+  --text-primary: #0F172A;
+  --text-secondary: #64748B;
+  --border-hairline: #E2E8F0;
+  --brand-hero-blue: #1D35D8;
+  --brand-royal-blue: #2563EB;
+  --brand-electric-blue: #3478F6;
+  --accent-gold: #EAB308;
+  --accent-gold-hover: #CA8A04;
+  --accent-cobalt: #2563EB;
+  --accent-lime: #84CC16;
+  --accent-coral: #F97316;
+  --accent-violet: #7C3AED;
+  --delta-positive: #10B981;
+  --delta-negative: #F97316;
+  --hero-grad-start: #0F172A;
+  --hero-grad-end: #334155;
+  --hero-scrim: linear-gradient(90deg, #F7F8FA 0%, #F7F8FA 38%, rgba(247, 248, 250, 0.88) 56%, rgba(247, 248, 250, 0.18) 80%, rgba(247, 248, 250, 0.04) 100%);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0B0F14;
+  --bg-surface-secondary: #10161E;
+  --bg-panel: #141A22;
+  --bg-panel-subtle: #1A222D;
+  --bg-header: rgba(11, 15, 20, 0.96);
+  --bg-periwinkle: rgba(52, 120, 246, 0.14);
+  --bg-lavender: rgba(124, 58, 237, 0.14);
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --border-hairline: #242D3A;
+  --brand-hero-blue: #1D35D8;
+  --brand-royal-blue: #2563EB;
+  --brand-electric-blue: #3478F6;
+  --accent-gold: #EAB308;
+  --accent-gold-hover: #FACC15;
+  --accent-cobalt: #3478F6;
+  --accent-lime: #84CC16;
+  --accent-coral: #F97316;
+  --accent-violet: #7C3AED;
+  --delta-positive: #10B981;
+  --delta-negative: #F97316;
+  --hero-grad-start: #FFFFFF;
+  --hero-grad-end: #CBD5E1;
+  --hero-scrim: linear-gradient(90deg, #0B0F14 0%, #0B0F14 38%, rgba(11, 15, 20, 0.88) 56%, rgba(11, 15, 20, 0.28) 80%, rgba(11, 15, 20, 0.08) 100%);
+  color-scheme: dark;
+}
+
+@theme {
+  --color-canvas: var(--bg-canvas);
+  --color-surface-secondary: var(--bg-surface-secondary);
+  --color-panel: var(--bg-panel);
+  --color-panel-subtle: var(--bg-panel-subtle);
+  --color-periwinkle: var(--bg-periwinkle);
+  --color-lavender: var(--bg-lavender);
+  --color-ink: var(--text-primary);
+  --color-slate-muted: var(--text-secondary);
+  --color-hairline: var(--border-hairline);
+  --color-hero-blue: #1D35D8;
+  --color-royal-blue: #2563EB;
+  --color-electric-blue: #3478F6;
+  --color-gold: #EAB308;
+  --color-cobalt: var(--accent-cobalt);
+  --color-emerald-delta: #10B981;
+  --color-lime-cta: #84CC16;
+  --color-coral-delta: #F97316;
+  --color-violet-accent: #7C3AED;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Hero Headline Subtle Vertical Gradient Mask (no heavy shadows or neon glows) */
+.hero-headline-gradient {
+  background: linear-gradient(180deg, var(--hero-grad-start) 0%, var(--hero-grad-end) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.03em;
+}
+
+/* Soft Gold Key-Phrase Highlight */
+.gold-phrase {
+  background-color: rgba(234, 179, 8, 0.16);
+  border-bottom: 2px solid #EAB308;
+  padding: 0 0.18em 0.04em;
+  border-radius: 3px;
+  -webkit-text-fill-color: var(--text-primary);
+}
+
+/* Cobalt Key-Phrase Accent Underline */
+.cobalt-phrase {
+  background-color: rgba(37, 99, 235, 0.12);
+  border-bottom: 2px solid var(--accent-cobalt);
+  padding: 0 0.18em 0.04em;
+  border-radius: 3px;
+  -webkit-text-fill-color: var(--text-primary);
+}
+
+/* Eyebrow Label */
+.eyebrow-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+}
+
+/* Seamless Right-Hand Hero Background Layer */
+.hero-bg-layer {
+  background-image: url("/src/assets/images/hero_noryva_finance.webp");
+  background-position: right center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.hero-scrim-overlay {
+  background: var(--hero-scrim);
+}
+
+@media (max-width: 1023px) {
+  .hero-bg-layer {
+    background-position: 72% top;
+  }
+  .hero-scrim-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(247, 248, 250, 0.94) 0%,
+      rgba(247, 248, 250, 0.90) 58%,
+      rgba(247, 248, 250, 0.65) 100%
+    );
+  }
+  [data-theme="dark"] .hero-scrim-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(11, 15, 20, 0.94) 0%,
+      rgba(11, 15, 20, 0.90) 58%,
+      rgba(11, 15, 20, 0.65) 100%
+    );
+  }
+}
+
+/* Lightweight GPU-composited FAB pulse (no heavy blur shadows) */
+@keyframes fab-ring-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.15;
+  }
+}
+
+.fab-ring-pulse {
+  animation: fab-ring-pulse 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}
