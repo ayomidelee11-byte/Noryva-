@@ -99,9 +99,20 @@ export function AdminPanel({ onBackToSite }: AdminPanelProps) {
 
   useEffect(() => {
     fetch('/api/admin/status')
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) {
+          throw new Error(`Admin API returned HTTP ${r.status}. Ensure the latest deployment includes /api/index.ts.`);
+        }
+        return r.json();
+      })
       .then((d) => setRequiresSetup(Boolean(d.requiresSetup)))
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach the admin backend API. Please verify your deployment.'
+        );
+      })
       .finally(() => setStatusLoading(false));
   }, []);
 
@@ -109,6 +120,15 @@ export function AdminPanel({ onBackToSite }: AdminPanelProps) {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token || ''}`,
   });
+
+  const parseJsonSafely = async (res: Response): Promise<Record<string, unknown>> => {
+    const text = await res.text();
+    try {
+      return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    } catch {
+      return { error: `Unexpected server response (HTTP ${res.status}).` };
+    }
+  };
 
   const loadAdminData = async (activeToken?: string) => {
     const t = activeToken || token;
@@ -126,11 +146,18 @@ export function AdminPanel({ onBackToSite }: AdminPanelProps) {
         setToken(null);
         return;
       }
-      const [ov, us, ru, lo] = await Promise.all([ovRes.json(), uRes.json(), rRes.json(), lRes.json()]);
-      setOverview(ov);
-      setUsers(us.users || []);
-      setRules(ru.rules || []);
-      setLogs(lo.logs || []);
+      const [ov, us, ru, lo] = await Promise.all([
+        parseJsonSafely(ovRes),
+        parseJsonSafely(uRes),
+        parseJsonSafely(rRes),
+        parseJsonSafely(lRes),
+      ]);
+      if (ovRes.ok) setOverview(ov as unknown as AdminOverview);
+      if (uRes.ok) setUsers((us.users as AdminUserRow[]) || []);
+      if (rRes.ok) setRules((ru.rules as TaxRuleMetadata[]) || []);
+      if (lRes.ok) setLogs((lo.logs as AdminLogRow[]) || []);
+    } catch {
+      setFeedback('Could not load admin data from the server.');
     } finally {
       setDataLoading(false);
     }
@@ -158,15 +185,17 @@ export function AdminPanel({ onBackToSite }: AdminPanelProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: passcode }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafely(res);
       if (!res.ok) {
-        setAuthError(data.error || 'Could not initialize admin passcode.');
+        setAuthError(String(data.error || 'Could not initialize admin passcode.'));
         return;
       }
       setRequiresSetup(false);
-      setToken(data.token);
+      setToken(String(data.token));
       setPasscode('');
       setConfirmPasscode('');
+    } catch {
+      setAuthError('Unable to reach /api/admin/setup.');
     } finally {
       setAuthBusy(false);
     }
@@ -182,13 +211,15 @@ export function AdminPanel({ onBackToSite }: AdminPanelProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ passcode }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafely(res);
       if (!res.ok) {
-        setAuthError(data.error || 'Authentication failed.');
+        setAuthError(String(data.error || 'Authentication failed.'));
         return;
       }
-      setToken(data.token);
+      setToken(String(data.token));
       setPasscode('');
+    } catch {
+      setAuthError('Unable to reach /api/admin/login.');
     } finally {
       setAuthBusy(false);
     }
@@ -201,10 +232,13 @@ export function AdminPanel({ onBackToSite }: AdminPanelProps) {
       headers: authHeaders(),
       body: JSON.stringify({ delta, reason: 'admin_panel_adjustment' }),
     });
+    const data = await parseJsonSafely(res);
     if (res.ok) {
       setFeedback(`Adjusted credits by ${delta > 0 ? `+${delta}` : delta}.`);
       setGrantAmounts((p) => ({ ...p, [userId]: '' }));
       await loadAdminData();
+    } else {
+      setFeedback(String(data.error || 'Failed to adjust credits.'));
     }
   };
 
@@ -220,9 +254,12 @@ export function AdminPanel({ onBackToSite }: AdminPanelProps) {
           taxYear: Number(newRule.taxYear),
         }),
       });
+      const data = await parseJsonSafely(res);
       if (res.ok) {
         setFeedback(`Created rule ${newRule.ruleVersion}.`);
         await loadAdminData();
+      } else {
+        setFeedback(String(data.error || 'Failed to create tax rule.'));
       }
     } finally {
       setRuleBusy(false);
@@ -235,9 +272,12 @@ export function AdminPanel({ onBackToSite }: AdminPanelProps) {
       headers: authHeaders(),
       body: JSON.stringify({ status: nextStatus }),
     });
+    const data = await parseJsonSafely(res);
     if (res.ok) {
       setFeedback(`Rule ${rule.ruleVersion} updated to ${nextStatus}.`);
       await loadAdminData();
+    } else {
+      setFeedback(String(data.error || 'Failed to update tax rule.'));
     }
   };
 
