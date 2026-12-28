@@ -129,7 +129,28 @@ export async function signUpWithEmail(
   };
 }
 
+export async function isGoogleAuthEnabled(): Promise<boolean | null> {
+  if (!isSupabaseConfigured) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: SUPABASE_ANON_KEY },
+    });
+    if (!res.ok) return null;
+    const settings = (await res.json()) as { external?: { google?: boolean } };
+    return Boolean(settings?.external?.google);
+  } catch {
+    return null;
+  }
+}
+
 export async function signInWithGoogle(): Promise<void> {
+  const googleEnabled = await isGoogleAuthEnabled();
+  if (googleEnabled === false) {
+    throw new Error(
+      'Google Sign-In is still disabled in your Supabase project. Please use Email & Password above, or enable Google in Supabase → Authentication → Providers (with your Google OAuth Client ID & Secret).'
+    );
+  }
+
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {

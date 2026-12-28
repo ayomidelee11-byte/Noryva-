@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   MessageSquareText,
+  PlayCircle,
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/src/components/BrandMark';
@@ -66,6 +67,7 @@ import {
 } from '@/src/types';
 
 const LazyAiAssistantDrawer = lazy(() => import('@/src/components/workspace/AiAssistantDrawer'));
+const LazyDemoWalkthroughModal = lazy(() => import('@/src/components/demo/DemoWalkthroughModal'));
 
 type WorkspaceTab = 'overview' | 'income' | 'expenses' | 'tax' | 'reports';
 
@@ -104,6 +106,7 @@ export function WorkspaceShell({
   const [toast, setToast] = useState<string | null>(null);
   const [exportBusy, setExportBusy] = useState<'CSV' | 'PDF' | 'PNG' | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const [subModalOpen, setSubModalOpen] = useState(Boolean(pendingPlan));
   const [avatarFailed, setAvatarFailed] = useState(false);
 
@@ -542,13 +545,25 @@ export function WorkspaceShell({
             <Home className="w-3.5 h-3.5" />
             Site
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNavOpen(false);
+              setDemoOpen(true);
+            }}
+            title="Watch Demo Walkthrough"
+            className="inline-flex items-center gap-1 hover:text-[#EAB308] cursor-pointer"
+          >
+            <PlayCircle className="w-3.5 h-3.5" />
+            Demo
+          </button>
           <button type="button" onClick={onGoHelp} className="inline-flex items-center gap-1 hover:text-white cursor-pointer">
             <HelpCircle className="w-3.5 h-3.5" />
             Help
           </button>
           <button type="button" onClick={onSignOut} className="inline-flex items-center gap-1 hover:text-white cursor-pointer">
             <LogOut className="w-3.5 h-3.5" />
-            Sign Out
+            Out
           </button>
         </div>
       </div>
@@ -572,8 +587,18 @@ export function WorkspaceShell({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Desktop Utility Bar with Theme Toggle */}
+        {/* Desktop Utility Bar with Demo Video Icon & Theme Toggle */}
         <div className="hidden lg:flex items-center justify-end gap-3 px-8 pt-4" data-export-ignore="true">
+          <button
+            type="button"
+            onClick={() => setDemoOpen(true)}
+            title="Watch Demo Walkthrough"
+            aria-label="Watch Demo Walkthrough"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-xs font-medium text-[var(--text-secondary)] hover:text-[#EAB308] hover:border-[#EAB308] transition-colors cursor-pointer"
+          >
+            <PlayCircle className="w-3.5 h-3.5" />
+            Demo
+          </button>
           <button
             type="button"
             onClick={onGoHelp}
@@ -596,6 +621,15 @@ export function WorkspaceShell({
           </button>
           <BrandMark variant="light" />
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDemoOpen(true)}
+              title="Watch Demo Walkthrough"
+              aria-label="Watch Demo Walkthrough"
+              className="p-1.5 rounded-lg text-[#CBD5E1] hover:text-[#EAB308] hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <PlayCircle className="w-4 h-4" />
+            </button>
             <ThemeToggle />
             <button
               type="button"
@@ -790,6 +824,16 @@ export function WorkspaceShell({
         >
           {toast}
         </div>
+      )}
+      {/* Interactive Demo Walkthrough Video Modal */}
+      {demoOpen && (
+        <Suspense fallback={null}>
+          <LazyDemoWalkthroughModal
+            open={demoOpen}
+            onClose={() => setDemoOpen(false)}
+            isAuthenticated
+          />
+        </Suspense>
       )}
     </div>
   );

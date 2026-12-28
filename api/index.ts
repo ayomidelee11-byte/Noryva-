@@ -84,6 +84,32 @@ function getGenAiClient(): GoogleGenAI | null {
   });
 }
 
+// Dedicated v1beta audio client for Gemini 3.8 TTS (SDK 3.0+ defaults to v1).
+const audioAi = process.env.GEMINI_API_KEY?.trim()
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY.trim(),
+      apiVersion: 'v1beta',
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    })
+  : null;
+
+const DEMO_VOICEOVER_SCRIPTS: Record<string, string> = {
+  overview:
+    'Welcome to Noryva. From your command center, you can track revenue, operating expenses, and net cash flow in one clean view. Nigeria NGN is anchored as your primary currency, with instant switching to pounds, dollars, euros, and more.',
+  tax:
+    'Next, open the Tax Analysis grid. Nigeria loads first by default, aligned with the twenty twenty-six Nigeria Tax Act, complete with the eight hundred thousand naira zero-rate band, pension deductions, and capped rent relief. Switch countries anytime to model UK, Canada, China, or US estimates.',
+  exports:
+    'When your numbers are ready, export them in the format your accountant or client prefers. Download Excel workbooks, CSV ledgers, clean PDF summaries, or shareable PNG snapshots—each tagged with your jurisdiction, currency, tax year, and estimate notice.',
+  subscription:
+    'Every new account begins with sixty free trial points so you can explore with confidence. Whenever you are ready for unlimited access, open your wallet badge to choose Weekly, Monthly, Quarterly, or Yearly billing—saving up to thirty-one percent on annual plans.',
+  assistant:
+    'Finally, tap the floating assistant icon from anywhere in Noryva. Ask plain-language questions about your cash flow, deductions, or tax estimate. Every response stays strictly grounded in your workspace records and active rule version—never inventing tax rates.',
+  recap:
+    'You are all set to take control of your finances with Noryva. Start your sixty-point free trial today, and replay this walkthrough anytime using the video icon in your navigation bar.',
+};
+
+const demoVoiceoverCache = new Map<string, Buffer>();
+
 // In-memory store (used directly in single-instance preview and as fallback when SUPABASE_SERVICE_ROLE_KEY is unset)
 let claimedAdminHash: { salt: string; hash: string } | null = null;
 
@@ -439,6 +465,73 @@ export function createApiApp(): express.Express {
       return;
     }
     res.json({ ok: true });
+  });
+
+  // Server-side warm mature male voiceover track for the interactive demo walkthrough
+  app.post('/api/demo/voiceover', async (req, res) => {
+    const chapterId = cleanText(req.body?.chapterId, 32);
+    const scriptText = DEMO_VOICEOVER_SCRIPTS[chapterId];
+    if (!scriptText) {
+      res.status(400).json({ error: 'Unknown demo chapter.' });
+      return;
+    }
+
+    const cached = demoVoiceoverCache.get(chapterId);
+    if (cached) {
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(cached);
+      return;
+    }
+
+    if (!audioAi) {
+      res.status(503).json({ error: 'Voiceover service unavailable (GEMINI_API_KEY not configured).' });
+      return;
+    }
+
+    try {
+      const interaction = await audioAi.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [
+          {
+            type: 'text',
+            text: scriptText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: 'Warm, calm, mature male narrator guiding a modern financial software walkthrough with reassuring, clear, steady pacing',
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language: 'en-US',
+              voice: 'Charon',
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audioData = interaction.output_audio?.data;
+      if (!audioData) {
+        res.status(502).json({ error: 'Empty audio output returned.' });
+        return;
+      }
+
+      const wavBuffer = Buffer.from(audioData, 'base64');
+      demoVoiceoverCache.set(chapterId, wavBuffer);
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(wavBuffer);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'TTS request failed.';
+      console.error('Demo voiceover error:', msg);
+      res.status(502).json({ error: 'Unable to synthesize voiceover audio right now.' });
+    }
   });
 
   // Server-side Gemini AI Assistant endpoint (strictly grounded)

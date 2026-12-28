@@ -6,6 +6,8 @@ import {
   Compass,
   Eye,
   Menu,
+  Play,
+  PlayCircle,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -16,6 +18,7 @@ import { PLAN_PRICING, type PlanCadence } from '@/src/types';
 import type { CalculatorCountryCode } from '@/src/lib/taxProfiles';
 
 const LazyTaxAnalysisSheet = lazy(() => import('@/src/components/TaxAnalysisSheet'));
+const LazyDemoWalkthroughModal = lazy(() => import('@/src/components/demo/DemoWalkthroughModal'));
 
 interface MarketingPageProps {
   isAuthenticated: boolean;
@@ -48,6 +51,7 @@ export function MarketingPage({
   const [activeSection, setActiveSection] = useState<SectionId>(scrollToTax ? 'tax-analysis' : 'home');
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
+  const [demoOpen, setDemoOpen] = useState(false);
 
   useEffect(() => {
     if (!scrollToTax) return;
@@ -155,6 +159,15 @@ export function MarketingPage({
           </nav>
 
           <div className="hidden md:flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDemoOpen(true)}
+              title="Watch interactive walkthrough"
+              aria-label="Watch interactive walkthrough"
+              className="w-9 h-9 rounded-lg inline-flex items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#EAB308] hover:text-[#EAB308] transition-colors cursor-pointer shrink-0"
+            >
+              <PlayCircle className="w-4 h-4" />
+            </button>
             <ThemeToggle />
             <button
               type="button"
@@ -166,6 +179,15 @@ export function MarketingPage({
           </div>
 
           <div className="md:hidden flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDemoOpen(true)}
+              title="Watch demo walkthrough"
+              aria-label="Watch demo walkthrough"
+              className="w-9 h-9 rounded-lg inline-flex items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#EAB308] hover:text-[#EAB308] transition-colors cursor-pointer"
+            >
+              <PlayCircle className="w-4 h-4" />
+            </button>
             <ThemeToggle />
             <button
               type="button"
@@ -201,6 +223,17 @@ export function MarketingPage({
             <a href="#mission-vision" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium text-[var(--text-primary)]">
               Mission &amp; Vision
             </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setDemoOpen(true);
+              }}
+              className="flex items-center gap-2 w-full text-left py-2 text-sm font-medium text-[var(--text-primary)] cursor-pointer"
+            >
+              <PlayCircle className="w-4 h-4 text-[#EAB308]" />
+              Demo Walkthrough
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -271,6 +304,16 @@ export function MarketingPage({
               >
                 Try Tax Analysis Grid
               </a>
+              <button
+                type="button"
+                onClick={() => setDemoOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-[var(--text-primary)] hover:text-[#EAB308] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="w-8 h-8 rounded-full bg-[#EAB308]/15 border border-[#EAB308]/45 text-[#EAB308] inline-flex items-center justify-center shrink-0">
+                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                </span>
+                Watch Demo
+              </button>
             </div>
 
             <p className="mt-6 text-xs text-[var(--text-secondary)] tabular-nums">
@@ -476,6 +519,10 @@ export function MarketingPage({
                 <a href="#home" className="block hover:text-[var(--text-primary)]">Home</a>
                 <a href="#tax-analysis" className="block hover:text-[var(--text-primary)]">Tax Analysis</a>
                 <a href="#mission-vision" className="block hover:text-[var(--text-primary)]">Mission &amp; Vision</a>
+                <button type="button" onClick={() => setDemoOpen(true)} className="inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] cursor-pointer">
+                  <PlayCircle className="w-3.5 h-3.5 text-[#EAB308]" />
+                  Demo Walkthrough
+                </button>
                 <button type="button" onClick={onOpenHelp} className="block hover:text-[var(--text-primary)] cursor-pointer">
                   Help &amp; Guides
                 </button>
@@ -570,6 +617,17 @@ export function MarketingPage({
             </div>
           </div>
         </div>
+      )}
+      {/* Interactive Demo Walkthrough Video Modal */}
+      {demoOpen && (
+        <Suspense fallback={null}>
+          <LazyDemoWalkthroughModal
+            open={demoOpen}
+            onClose={() => setDemoOpen(false)}
+            isAuthenticated={isAuthenticated}
+            onPrimaryAction={isAuthenticated ? onOpenWorkspace : onOpenLogin}
+          />
+        </Suspense>
       )}
     </div>
   );
