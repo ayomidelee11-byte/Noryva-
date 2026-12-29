@@ -78,6 +78,18 @@ export function TaxAnalysisSheet({
   const startingGross = startingRows.reduce((s, r) => s + (Number(r.income) || 0), 0);
 
   const [activeJurisdiction, setActiveJurisdiction] = useState<CalculatorCountryCode>(startCode);
+  const currentCalendarYear = new Date().getFullYear();
+  const availableYears = useMemo(
+    () => [
+      currentCalendarYear - 2,
+      currentCalendarYear - 1,
+      currentCalendarYear,
+      currentCalendarYear + 1,
+      currentCalendarYear + 2,
+    ],
+    [currentCalendarYear]
+  );
+  const [selectedTaxYear, setSelectedTaxYear] = useState<number>(currentCalendarYear);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -290,7 +302,7 @@ export function TaxAnalysisSheet({
       ['Noryva Tax Analysis Workbook', `${profile.countryName} (${profile.code})${profile.code === 'NG' ? ' — Primary Default' : ''}`],
       ['Jurisdiction / Rule', `${profile.countryName} · ${profile.actTitle} (${profile.ruleVersion})`],
       ['Currency', `${profile.currency} (${profile.symbol})`],
-      ['Tax Year', profile.taxYear],
+      ['Tax Year', selectedTaxYear],
       ['Generated', new Date().toISOString().slice(0, 10)],
       ['Disclaimer', `Non-advisory estimate only; verify against ${profile.authorityName} before filing.`],
     ];
@@ -460,8 +472,8 @@ export function TaxAnalysisSheet({
     ];
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, `${profile.code} ${profile.taxYear}`);
-    XLSX.writeFile(wb, `noryva-tax-analysis-${profile.code}-${profile.taxYear}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, `${profile.code} ${selectedTaxYear}`);
+    XLSX.writeFile(wb, `noryva-tax-analysis-${profile.code}-${selectedTaxYear}-${new Date().toISOString().slice(0, 10)}.xlsx`);
     showExportFeedback(`Exported ${profile.countryName} (${profile.code}) Excel workbook (.xlsx) with live formulas.`);
   };
 
@@ -481,7 +493,7 @@ export function TaxAnalysisSheet({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `noryva-tax-analysis-${profile.code}-${profile.taxYear}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `noryva-tax-analysis-${profile.code}-${selectedTaxYear}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -513,9 +525,9 @@ export function TaxAnalysisSheet({
   const rentReliefPreview = Math.min(Math.max(0, adjustments.ngAnnualRent) * (profile.rentReliefRate ?? 0.2), rentReliefCap);
 
   return (
-    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl overflow-hidden">
+    <div className="w-full max-w-full min-w-0 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl overflow-hidden">
       {/* Toolbar */}
-      <div className="p-5 border-b border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="p-4 sm:p-5 border-b border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
           {!compactHeader && (
             <p className="eyebrow-label mb-1">Interactive Spreadsheet Model</p>
@@ -525,15 +537,31 @@ export function TaxAnalysisSheet({
               Tax Analysis Grid
             </h3>
             <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
-              {profile.currency} ({profile.symbol}) · {profile.taxYear}
+              {profile.currency} ({profile.symbol}) · {selectedTaxYear}
             </span>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Switch countries to load 2026 brackets, reliefs, and localized Excel templates—Nigeria loads by default.
+            Select any country and tax year to model brackets, reliefs, and Excel exports—Nigeria loads by default.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Dynamic Tax Year Selector */}
+          <label className="sr-only" htmlFor="noryva-tax-year-select">Select tax year</label>
+          <select
+            id="noryva-tax-year-select"
+            value={selectedTaxYear}
+            onChange={(e) => setSelectedTaxYear(Number(e.target.value))}
+            aria-label="Select tax year"
+            className="h-9 px-2.5 text-xs font-semibold tabular-nums rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-cobalt)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)] cursor-pointer shrink-0"
+          >
+            {availableYears.map((yr) => (
+              <option key={yr} value={yr}>
+                {yr}
+              </option>
+            ))}
+          </select>
+
           {/* Compact Country Switcher Pill */}
           <div ref={dropdownRef} className="relative">
             <button
@@ -664,12 +692,12 @@ export function TaxAnalysisSheet({
         <span className="inline-flex items-start gap-2 text-[var(--text-secondary)]">
           <AlertCircle className="w-3.5 h-3.5 text-[#EAB308] shrink-0 mt-0.5" />
           <span>
-            <strong className="text-[var(--text-primary)] font-semibold">{profile.taxYear} · {profile.actTitle}.</strong>{' '}
+            <strong className="text-[var(--text-primary)] font-semibold">{selectedTaxYear} · {profile.actTitle}.</strong>{' '}
             {profile.authorityDisclaimer}
           </span>
         </span>
         {convertToNgn && !isPrimaryNg && (
-          <span className="text-[11px] font-medium text-[#D97706] dark:text-[#FBBF24] whitespace-nowrap shrink-0 tabular-nums">
+          <span className="text-[11px] font-medium text-[#D97706] dark:text-[#FBBF24] sm:whitespace-nowrap shrink-0 tabular-nums">
             Indicative FX: 1 {profile.currency} ≈ ₦{ngnRate.toLocaleString('en-US')} (not official)
           </span>
         )}
@@ -694,7 +722,7 @@ export function TaxAnalysisSheet({
             className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-cobalt)] hover:underline cursor-pointer self-start sm:self-auto"
           >
             {showBands ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            {showBands ? 'Hide' : 'View'} 2026 progressive band breakdown
+            {showBands ? 'Hide' : 'View'} {selectedTaxYear} progressive band breakdown
           </button>
         </div>
 
@@ -1093,7 +1121,7 @@ export function TaxAnalysisSheet({
             <table className="w-full text-xs">
               <thead className="bg-[var(--bg-panel-subtle)] text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
                 <tr>
-                  <th className="py-2.5 px-4 text-left font-medium">2026 Schedule Band</th>
+                  <th className="py-2.5 px-4 text-left font-medium">{selectedTaxYear} Schedule Band</th>
                   <th className="py-2.5 px-4 text-right font-medium">Amount in Band</th>
                   <th className="py-2.5 px-4 text-right font-medium">Rate</th>
                   <th className="py-2.5 px-4 text-right font-medium">Tax in Band</th>
@@ -1335,7 +1363,7 @@ export function TaxAnalysisSheet({
             subtitle={
               columnMode === 'countries'
                 ? `Indicative equivalent across NG, UK, CA, CN & US (${profile.currency})`
-                : `Projected 2026 quarterly tax liability & net cash (${profile.currency})`
+                : `Projected ${selectedTaxYear} quarterly tax liability & net cash (${profile.currency})`
             }
             data={
               columnMode === 'countries'

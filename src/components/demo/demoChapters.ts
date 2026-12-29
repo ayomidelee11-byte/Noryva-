@@ -68,7 +68,7 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
     title: '02. Multi-Jurisdiction Tax Calculator',
     shortTitle: 'Tax Engine',
     durationSec: 18,
-    summary: 'Nigeria 2026 NTA 2025 primary rules plus UK, CA, CN, and US profiles.',
+    summary: 'Nigeria NTA 2025 primary rules plus UK, CA, CN, and US profiles.',
     narration:
       'Next, open the Tax Analysis grid. Nigeria loads first by default, aligned with the twenty twenty-six Nigeria Tax Act, complete with the eight hundred thousand naira zero-rate band, pension deductions, and capped rent relief. Switch countries anytime to model UK, Canada, China, or US estimates.',
     cameraCues: [
@@ -78,7 +78,7 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
       { at: 0.78, scale: 1.2, originX: 78, originY: 32, cursorX: 78, cursorY: 22, click: true, focusLabel: 'Global Jurisdiction Comparison' },
     ],
     captions: [
-      { from: 0, to: 0.26, text: 'Nigeria (NG · NGN ₦) loads first under the 2026 Nigeria Tax Act 2025 rules.' },
+      { from: 0, to: 0.26, text: 'Nigeria (NG · NGN ₦) loads first and adapts cleanly to any selected tax year.' },
       { from: 0.26, to: 0.58, text: 'Adjust pension, NHF, NHIS, and rent relief (20% up to ₦500,000) directly inside the grid.' },
       { from: 0.58, to: 0.82, text: 'Progressive bands (0% to 25%) recalculate net take-home pay instantaneously.' },
       { from: 0.82, to: 1, text: 'Toggle UK, Canada, China, or United States in one click with optional FX reference.' },
@@ -144,7 +144,7 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
     captions: [
       { from: 0, to: 0.3, text: 'Launch the Guided AI Assistant anytime using the floating icon.' },
       { from: 0.3, to: 0.62, text: 'Ask about deductible reliefs, expense spikes, or net take-home cash in plain English.' },
-      { from: 0.62, to: 1, text: 'Every answer cites your exact workspace snapshot and active rule version (NG-NTA2025-2026.1).' },
+      { from: 0.62, to: 1, text: 'Every answer cites your exact workspace snapshot and active jurisdiction rule version.' },
     ],
   },
   {

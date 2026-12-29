@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Check, Coins, Loader2, ShieldCheck, X } from 'lucide-react';
+import { Check, Clock, Coins, Loader2, ShieldCheck, X } from 'lucide-react';
 import { formatDateShort, formatDateTime } from '@/src/lib/currency';
+import { PLAN_CARD_META, PLAN_ORDER } from '@/src/lib/planLimits';
 import {
   PLAN_PRICING,
   type CreditLedgerEntry,
@@ -18,8 +19,6 @@ interface SubscriptionModalProps {
   initialPlan?: PlanCadence | null;
   onActivatePlan: (cadence: PlanCadence) => Promise<void>;
 }
-
-const PLAN_ORDER: PlanCadence[] = ['weekly', 'monthly', 'quarterly', 'yearly'];
 
 export function SubscriptionModal({
   open,
@@ -118,40 +117,59 @@ export function SubscriptionModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {PLAN_ORDER.map((cadence) => {
                   const plan = PLAN_PRICING[cadence];
+                  const meta = PLAN_CARD_META[cadence];
                   const isCurrent = isSubscribed && subscription?.planCadence === cadence;
                   const isSelected = initialPlan === cadence;
+                  const isYearly = cadence === 'yearly';
                   return (
                     <div
                       key={cadence}
                       className={`rounded-xl p-5 border flex flex-col justify-between ${
                         isCurrent
                           ? 'bg-[#10B981]/8 border-[#10B981]'
-                          : isSelected
+                          : isSelected || isYearly
                             ? 'bg-[var(--bg-panel-subtle)] border-[#EAB308]'
                             : 'bg-[var(--bg-panel)] border-[var(--border-hairline)]'
                       }`}
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
                           <h3 className="font-display text-base font-bold text-[var(--text-primary)]">{plan.label}</h3>
-                          {plan.savingsTag && (
-                            <span className="text-xs font-semibold text-[#10B981]">{plan.savingsTag}</span>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {meta.badge && (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#EAB308] text-[#0F172A]">
+                                {meta.badge}
+                              </span>
+                            )}
+                            {plan.savingsTag && (
+                              <span className="text-xs font-semibold text-[#10B981]">{plan.savingsTag}</span>
+                            )}
+                          </div>
                         </div>
                         <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums">
                           ${plan.priceUsd}{' '}
                           <span className="text-xs font-normal text-[var(--text-secondary)]">USD {plan.periodLabel}</span>
                         </p>
                         <p className="text-xs text-[var(--text-secondary)] mt-2 mb-4">{plan.description}</p>
-                        <ul className="space-y-1.5 text-xs text-[var(--text-primary)] mb-5">
-                          <li className="flex items-center gap-2">
-                            <Check className="w-3.5 h-3.5 text-[#10B981]" />
-                            Unlimited AI assistant &amp; tax snapshots
-                          </li>
-                          <li className="flex items-center gap-2">
-                            <Check className="w-3.5 h-3.5 text-[#10B981]" />
-                            Unlimited CSV, PDF &amp; PNG exports
-                          </li>
+                        <ul className="space-y-1.5 text-xs mb-5">
+                          {meta.features.map((item) => (
+                            <li key={item.text} className="flex items-start gap-2">
+                              {item.comingSoon ? (
+                                <Clock className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0 mt-0.5" />
+                              ) : (
+                                <Check className="w-3.5 h-3.5 text-[#10B981] shrink-0 mt-0.5" />
+                              )}
+                              <span className={item.comingSoon ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}>
+                                {item.text}
+                                {item.comingSoon && (
+                                  <span className="ml-1 text-[11px] italic text-[var(--text-secondary)]">Coming soon</span>
+                                )}
+                                {item.note && (
+                                  <span className="block text-[11px] italic text-[var(--text-secondary)]">{item.note}</span>
+                                )}
+                              </span>
+                            </li>
+                          ))}
                         </ul>
                       </div>
                       <button
@@ -165,7 +183,7 @@ export function SubscriptionModal({
                         }`}
                       >
                         {activating === cadence && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                        {isCurrent ? 'Current Active Plan' : `Activate ${plan.label}`}
+                        {isCurrent ? 'Current Active Plan' : meta.ctaLabel}
                       </button>
                     </div>
                   );

@@ -7,11 +7,14 @@ import { WorkspaceShell } from '@/src/components/workspace/WorkspaceShell';
 import {
   ensureUserProvisioned,
   logOutUser,
+  resendEmailOtpCode,
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
   supabase,
   testConnection,
+  UnconfirmedEmailError,
+  verifyEmailOtpCode,
   type AuthUser,
 } from '@/src/lib/supabase';
 import { resolveJurisdictionFromQuery, type CalculatorCountryCode } from '@/src/lib/taxProfiles';
@@ -27,17 +30,30 @@ import type {
 
 // Code-split routes for minimal initial landing bundle
 const LazyHelpPage = lazy(() => import('@/src/components/HelpPage'));
+const LazyLegalPage = lazy(() => import('@/src/components/LegalPage'));
 const LazyUserLoginPage = lazy(() => import('@/src/components/UserLoginPage'));
 const LazyAdminPanel = lazy(() =>
   import('@/src/components/admin/AdminPanel').then((m) => ({ default: m.AdminPanel }))
 );
 
-type RoutePath = '/' | '/tax' | '/tax-calculator' | '/help' | '/login' | '/workspace' | '/admin' | '/admin/login';
+type RoutePath =
+  | '/'
+  | '/tax'
+  | '/tax-calculator'
+  | '/help'
+  | '/privacy'
+  | '/terms'
+  | '/login'
+  | '/workspace'
+  | '/admin'
+  | '/admin/login';
 
 function resolveRoute(): RoutePath {
   const path = window.location.pathname;
   if (path === '/admin/login' || path.startsWith('/admin/login/')) return '/admin/login';
   if (path === '/admin' || path.startsWith('/admin/')) return '/admin';
+  if (path === '/privacy' || path.startsWith('/privacy/')) return '/privacy';
+  if (path === '/terms' || path.startsWith('/terms/')) return '/terms';
   if (path === '/login' || path.startsWith('/login/')) return '/login';
   if (path === '/help' || path.startsWith('/help/')) return '/help';
   if (path === '/workspace' || path.startsWith('/workspace/')) return '/workspace';
@@ -66,6 +82,8 @@ function NoryvaApp() {
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
+  const [googlePopupUrl, setGooglePopupUrl] = useState<string | null>(null);
   const [pendingPlan, setPendingPlan] = useState<PlanCadence | null>(null);
 
   const navigate = (target: RoutePath) => {
@@ -92,8 +110,49 @@ function NoryvaApp() {
   useEffect(() => {
     let active = true;
 
-    const hydrateUser = async (user: AuthUser | null) => {
+    const isConfirmedRedirect = window.location.search.includes('confirmed=1');
+    const isOAuthReturn =
+      !isConfirmedRedirect &&
+      (window.location.hash.includes('access_token=') ||
+        window.location.search.includes('code=') ||
+        window.location.hash.includes('error='));
+
+    const hydrateUser = async (user: AuthUser | null, event?: string) => {
       if (!active) return;
+
+      // If arriving from an email confirmation link (?confirmed=1), always sign out and show login banner
+      if (isConfirmedRedirect) {
+        if (user) {
+          await supabase.auth.signOut();
+        }
+        if (!active) return;
+        setAuthUser(null);
+        setProfile(null);
+        setWallet(null);
+        setSubscription(null);
+        setPendingVerifyEmail(null);
+        setAuthError(null);
+        setAuthNotice('Account confirmed. Please log in.');
+        window.history.replaceState({}, '', '/login');
+        setRoute('/login');
+        setAuthReady(true);
+        return;
+      }
+
+      // Enforce email confirmation on any restored session for email/password accounts
+      if (user && user.app_metadata?.provider === 'email' && !user.email_confirmed_at) {
+        await supabase.auth.signOut();
+        if (!active) return;
+        setAuthUser(null);
+        setProfile(null);
+        setWallet(null);
+        setSubscription(null);
+        setPendingVerifyEmail(user.email || null);
+        setAuthError('Your email is not confirmed yet. Enter the confirmation code sent to your inbox.');
+        setAuthReady(true);
+        return;
+      }
+
       setAuthUser(user);
       if (user) {
         setProvisioning(true);
@@ -103,6 +162,15 @@ function NoryvaApp() {
           setProfile(data.profile);
           setWallet(data.wallet);
           setSubscription(data.subscription);
+          if (isOAuthReturn || event === 'SIGNED_IN') {
+            const currentPath = window.location.pathname;
+            if (currentPath === '/' || currentPath === '/login' || currentPath.startsWith('/login/')) {
+              window.history.replaceState({}, '', '/workspace');
+              setRoute('/workspace');
+            } else if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
+              window.history.replaceState({}, '', currentPath);
+            }
+          }
         } catch (err) {
           console.error('Failed to load Supabase workspace profile:', err);
         } finally {
@@ -120,8 +188,8 @@ function NoryvaApp() {
       hydrateUser(data.session?.user ?? null);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      hydrateUser(session?.user ?? null);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      hydrateUser(session?.user ?? null, event);
     });
 
     return () => {
@@ -133,6 +201,7 @@ function NoryvaApp() {
   const handleSignInEmail = async (email: string, password: string) => {
     setAuthError(null);
     setAuthNotice(null);
+    setGooglePopupUrl(null);
     try {
       const user = await signInWithEmail(email, password);
       setProvisioning(true);
@@ -140,8 +209,14 @@ function NoryvaApp() {
       setProfile(data.profile);
       setWallet(data.wallet);
       setSubscription(data.subscription);
+      setPendingVerifyEmail(null);
       navigate('/workspace');
     } catch (err) {
+      if (err instanceof UnconfirmedEmailError) {
+        setPendingVerifyEmail(err.email);
+        setAuthError(err.message);
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Unable to sign in.';
       setAuthError(msg);
     } finally {
@@ -158,14 +233,16 @@ function NoryvaApp() {
       defaultCurrency: CurrencyCode;
       userType: UserType;
     }
-  ) => {
+  ): Promise<boolean> => {
     setAuthError(null);
     setAuthNotice(null);
+    setGooglePopupUrl(null);
     try {
       const { user, needsEmailConfirmation } = await signUpWithEmail(email, password, prefs);
       if (needsEmailConfirmation) {
-        setAuthNotice('Account created! Check your email to confirm your address, then sign in.');
-        return;
+        setPendingVerifyEmail(email.trim());
+        setAuthNotice('We sent a confirmation code to your email. Enter it below to activate your account.');
+        return true;
       }
       if (user) {
         setProvisioning(true);
@@ -175,19 +252,58 @@ function NoryvaApp() {
         setSubscription(data.subscription);
         navigate('/workspace');
       }
+      return false;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to create account.';
       setAuthError(msg);
+      return false;
     } finally {
       setProvisioning(false);
+    }
+  };
+
+  const handleVerifyEmailCode = async (email: string, code: string): Promise<boolean> => {
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      await verifyEmailOtpCode(email, code);
+      setPendingVerifyEmail(null);
+      setAuthNotice('Account confirmed. Please log in.');
+      navigate('/login');
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to verify confirmation code.';
+      setAuthError(msg);
+      return false;
+    }
+  };
+
+  const handleResendEmailCode = async (email: string): Promise<boolean> => {
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      await resendEmailOtpCode(email);
+      setAuthNotice('A new confirmation code has been sent to your email.');
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to resend confirmation code.';
+      setAuthError(msg);
+      return false;
     }
   };
 
   const handleContinueWithGoogle = async () => {
     setAuthError(null);
     setAuthNotice(null);
+    setGooglePopupUrl(null);
     try {
-      await signInWithGoogle();
+      const result = await signInWithGoogle();
+      if (result.openedInNewTab) {
+        setGooglePopupUrl(result.authUrl);
+        setAuthNotice(
+          'Google sign-in opened in a new tab to avoid preview frame blocking. Complete sign-in there to enter your workspace.'
+        );
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Google sign-in is not enabled yet in Supabase.';
       setAuthError(msg);
@@ -214,6 +330,18 @@ function NoryvaApp() {
     return (
       <Suspense fallback={<RouteFallback />}>
         <LazyAdminPanel onBackToSite={() => navigate('/')} />
+      </Suspense>
+    );
+  }
+
+  // Public Legal pages (/privacy and /terms — accessible directly without login)
+  if (route === '/privacy' || route === '/terms') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyLegalPage
+          page={route === '/privacy' ? 'privacy' : 'terms'}
+          onNavigate={(target) => navigate(target)}
+        />
       </Suspense>
     );
   }
@@ -255,9 +383,18 @@ function NoryvaApp() {
           onBackHome={() => navigate('/')}
           onSignInEmail={handleSignInEmail}
           onSignUpEmail={handleSignUpEmail}
+          onVerifyCode={handleVerifyEmailCode}
+          onResendCode={handleResendEmailCode}
           onContinueWithGoogle={handleContinueWithGoogle}
+          onClearFeedback={() => {
+            setAuthError(null);
+            setAuthNotice(null);
+          }}
           error={authError}
           notice={authNotice}
+          pendingVerifyEmail={pendingVerifyEmail}
+          googlePopupUrl={googlePopupUrl}
+          onDismissVerify={() => setPendingVerifyEmail(null)}
         />
       </Suspense>
     );
@@ -281,9 +418,18 @@ function NoryvaApp() {
             onBackHome={() => navigate('/')}
             onSignInEmail={handleSignInEmail}
             onSignUpEmail={handleSignUpEmail}
+            onVerifyCode={handleVerifyEmailCode}
+            onResendCode={handleResendEmailCode}
             onContinueWithGoogle={handleContinueWithGoogle}
+            onClearFeedback={() => {
+              setAuthError(null);
+              setAuthNotice(null);
+            }}
             error={authError}
             notice={authNotice}
+            pendingVerifyEmail={pendingVerifyEmail}
+            googlePopupUrl={googlePopupUrl}
+            onDismissVerify={() => setPendingVerifyEmail(null)}
           />
         </Suspense>
       );
@@ -321,6 +467,8 @@ function NoryvaApp() {
       onOpenHelp={() => navigate('/help')}
       onOpenWorkspace={() => navigate('/workspace')}
       onOpenAdminLogin={() => navigate('/admin/login')}
+      onOpenPrivacy={() => navigate('/privacy')}
+      onOpenTerms={() => navigate('/terms')}
       onSelectPlan={handleSelectPlanFromMarketing}
     />
   );

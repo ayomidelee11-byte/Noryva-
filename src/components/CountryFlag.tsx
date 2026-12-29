@@ -16,6 +16,16 @@ export function CountryFlag({ code, className = 'w-5 h-3.5 rounded-[2px] shrink-
       </svg>
     );
   }
+  if (code === 'GH') {
+    return (
+      <svg viewBox="0 0 24 16" className={className} aria-hidden="true">
+        <rect width="24" height="5.34" y="0" fill="#CE1126" />
+        <rect width="24" height="5.34" y="5.33" fill="#FCD116" />
+        <rect width="24" height="5.34" y="10.66" fill="#006B3F" />
+        <polygon points="12,5.6 12.7,7.6 14.8,7.6 13.1,8.8 13.7,10.8 12,9.6 10.3,10.8 10.9,8.8 9.2,7.6 11.3,7.6" fill="#000000" />
+      </svg>
+    );
+  }
   if (code === 'US') {
     return (
       <svg viewBox="0 0 24 16" className={className} aria-hidden="true">

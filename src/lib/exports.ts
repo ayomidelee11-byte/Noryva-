@@ -254,3 +254,340 @@ export async function exportSummaryPdf(params: {
 
   pdf.save(`noryva-summary-${params.countryName.toLowerCase().replace(/\s+/g, '-')}-${new Date().toISOString().slice(0, 10)}.pdf`);
 }
+
+function drawReportHeader(
+  pdf: jsPDF,
+  title: string,
+  subtitle: string,
+  displayName: string,
+  bannerLine: string
+) {
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  pdf.setFillColor(16, 30, 50);
+  pdf.rect(0, 0, pageWidth, 34, 'F');
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(18);
+  pdf.text(title, 14, 15);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(9.5);
+  pdf.text(subtitle, 14, 22);
+  pdf.setFontSize(8);
+  pdf.setTextColor(200, 214, 232);
+  pdf.text(`Prepared for: ${displayName}  |  Generated: ${timestamp}`, 14, 28);
+
+  pdf.setFillColor(220, 229, 247);
+  pdf.roundedRect(14, 40, pageWidth - 28, 12, 2, 2, 'F');
+  pdf.setTextColor(16, 30, 50);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(8);
+  pdf.text('ILLUSTRATIVE ESTIMATE — NOT A GOVERNMENT FILING OR LEGAL ADVICE', 18, 45);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(7.5);
+  pdf.text(bannerLine, 18, 49.5);
+}
+
+function drawReportFooterAndWatermark(pdf: jsPDF) {
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  pdf.setDrawColor(220, 226, 235);
+  pdf.line(14, pageHeight - 16, pageWidth - 14, pageHeight - 16);
+  pdf.setFontSize(7.5);
+  pdf.setTextColor(120, 134, 154);
+  pdf.text(
+    'Noryva Financial Intelligence Platform — Illustrative tax report. Confirm final filings with a qualified tax advisor.',
+    14,
+    pageHeight - 10.5
+  );
+  pdf.setTextColor(220, 226, 235);
+  pdf.setFontSize(30);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('ILLUSTRATIVE ESTIMATE', pageWidth / 2, pageHeight / 2 + 25, {
+    align: 'center',
+    angle: 32,
+  });
+}
+
+export async function exportQuarterlyTaxReportPdf(params: {
+  displayName: string;
+  countryName: string;
+  ruleVersion: string;
+  taxYear: number;
+  quarter: 1 | 2 | 3 | 4;
+  currency: CurrencyCode;
+  incomeTotal: number;
+  expenseTotal: number;
+  deductibleTotal: number;
+  taxableBasis: number;
+  estimatedTax: number;
+  effectiveRate: number;
+  recordCount: number;
+  topCategories: Array<{ label: string; amount: number }>;
+  notes: string[];
+}): Promise<void> {
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const qRanges: Record<1 | 2 | 3 | 4, string> = {
+    1: 'Jan 1 – Mar 31',
+    2: 'Apr 1 – Jun 30',
+    3: 'Jul 1 – Sep 30',
+    4: 'Oct 1 – Dec 31',
+  };
+
+  drawReportHeader(
+    pdf,
+    `Noryva Quarterly Tax Summary — Q${params.quarter} ${params.taxYear}`,
+    `Reporting period: ${qRanges[params.quarter]}, ${params.taxYear}`,
+    params.displayName,
+    `Jurisdiction: ${params.countryName}  |  Rule Version: ${params.ruleVersion}  |  Currency: ${params.currency}  |  Records: ${params.recordCount}`
+  );
+
+  const kpis = [
+    { label: `Q${params.quarter} Income`, value: formatCurrency(params.incomeTotal, params.currency), color: [22, 163, 74] },
+    { label: `Q${params.quarter} Expenses`, value: formatCurrency(params.expenseTotal, params.currency), color: [16, 30, 50] },
+    { label: 'Deductible Pool', value: formatCurrency(params.deductibleTotal, params.currency), color: [52, 120, 246] },
+    { label: 'Est. Quarterly Tax', value: formatCurrency(params.estimatedTax, params.currency), color: [217, 119, 6] },
+  ];
+  const cardWidth = (pageWidth - 28 - 9) / 4;
+  kpis.forEach((kpi, idx) => {
+    const x = 14 + idx * (cardWidth + 3);
+    pdf.setFillColor(247, 249, 252);
+    pdf.setDrawColor(218, 226, 236);
+    pdf.roundedRect(x, 58, cardWidth, 22, 2, 2, 'FD');
+    pdf.setTextColor(90, 105, 126);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7.5);
+    pdf.text(kpi.label, x + 3, 64.5);
+    pdf.setTextColor(kpi.color[0], kpi.color[1], kpi.color[2]);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(10);
+    pdf.text(kpi.value, x + 3, 73.5, { maxWidth: cardWidth - 6 });
+  });
+
+  let y = 90;
+  pdf.setTextColor(16, 30, 50);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(10.5);
+  pdf.text('Quarterly Tax Position Breakdown', 14, y);
+  y += 6;
+
+  const summaryRows = [
+    ['Gross quarterly income', formatCurrency(params.incomeTotal, params.currency)],
+    ['Total quarterly expenses', formatCurrency(params.expenseTotal, params.currency)],
+    ['Deductible adjustments applied', formatCurrency(params.deductibleTotal, params.currency)],
+    ['Estimated quarterly taxable basis', formatCurrency(params.taxableBasis, params.currency)],
+    ['Illustrative estimated tax', formatCurrency(params.estimatedTax, params.currency)],
+    ['Effective rate', `${params.effectiveRate.toFixed(1)}%`],
+    ['Estimated net cash after tax', formatCurrency(params.incomeTotal - params.expenseTotal - params.estimatedTax, params.currency)],
+  ];
+  summaryRows.forEach(([label, value], i) => {
+    pdf.setFillColor(i % 2 === 0 ? 250 : 244, i % 2 === 0 ? 251 : 246, i % 2 === 0 ? 253 : 250);
+    pdf.rect(14, y - 4, pageWidth - 28, 7.5, 'F');
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(51, 65, 85);
+    pdf.text(label, 17, y + 1);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setTextColor(15, 23, 42);
+    pdf.text(value, pageWidth - 17, y + 1, { align: 'right' });
+    y += 7.5;
+  });
+
+  y += 8;
+  pdf.setTextColor(16, 30, 50);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(10.5);
+  pdf.text('Top Categories in Quarter', 14, y);
+  y += 6;
+  if (params.topCategories.length === 0) {
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(100, 116, 139);
+    pdf.text(`No transactions logged in Q${params.quarter} ${params.taxYear}.`, 14, y);
+    y += 8;
+  } else {
+    params.topCategories.slice(0, 6).forEach((cat) => {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(51, 65, 85);
+      pdf.text(cat.label, 17, y);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text(formatCurrency(cat.amount, params.currency), pageWidth - 17, y, { align: 'right' });
+      y += 6;
+    });
+  }
+
+  y += 6;
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(9.5);
+  pdf.setTextColor(16, 30, 50);
+  pdf.text('Methodology & Rule Notes', 14, y);
+  y += 5;
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(8);
+  pdf.setTextColor(71, 85, 105);
+  for (const note of params.notes.slice(0, 4)) {
+    const wrapped = pdf.splitTextToSize(`• ${note}`, pageWidth - 28);
+    pdf.text(wrapped, 14, y);
+    y += wrapped.length * 4.2 + 1;
+  }
+
+  drawReportFooterAndWatermark(pdf);
+  pdf.save(
+    `noryva-quarterly-tax-Q${params.quarter}-${params.taxYear}-${params.countryName.toLowerCase().replace(/\s+/g, '-')}.pdf`
+  );
+}
+
+export async function exportAnnualTaxReportPdf(params: {
+  displayName: string;
+  countryName: string;
+  ruleVersion: string;
+  taxYear: number;
+  currency: CurrencyCode;
+  totalIncome: number;
+  totalExpenses: number;
+  deductibleTotal: number;
+  taxableBasis: number;
+  estimatedTax: number;
+  effectiveRate: number;
+  recordCount: number;
+  quarters: Array<{
+    quarter: string;
+    income: number;
+    expenses: number;
+    estimatedTax: number;
+    net: number;
+  }>;
+  topCategories: Array<{ label: string; amount: number }>;
+  notes: string[];
+}): Promise<void> {
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+
+  drawReportHeader(
+    pdf,
+    `Noryva Annual Tax Report — ${params.taxYear}`,
+    `Full-year income, expenses, and illustrative tax schedule (${params.countryName})`,
+    params.displayName,
+    `Jurisdiction: ${params.countryName}  |  Tax Year: ${params.taxYear}  |  Rule Version: ${params.ruleVersion}  |  Currency: ${params.currency}`
+  );
+
+  const kpis = [
+    { label: 'Annual Income', value: formatCurrency(params.totalIncome, params.currency), color: [22, 163, 74] },
+    { label: 'Annual Expenses', value: formatCurrency(params.totalExpenses, params.currency), color: [16, 30, 50] },
+    { label: 'Est. Annual Tax', value: formatCurrency(params.estimatedTax, params.currency), color: [217, 119, 6] },
+    { label: 'Net Annual Cash', value: formatCurrency(params.totalIncome - params.totalExpenses - params.estimatedTax, params.currency), color: [52, 120, 246] },
+  ];
+  const cardWidth = (pageWidth - 28 - 9) / 4;
+  kpis.forEach((kpi, idx) => {
+    const x = 14 + idx * (cardWidth + 3);
+    pdf.setFillColor(247, 249, 252);
+    pdf.setDrawColor(218, 226, 236);
+    pdf.roundedRect(x, 58, cardWidth, 22, 2, 2, 'FD');
+    pdf.setTextColor(90, 105, 126);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7.5);
+    pdf.text(kpi.label, x + 3, 64.5);
+    pdf.setTextColor(kpi.color[0], kpi.color[1], kpi.color[2]);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(10);
+    pdf.text(kpi.value, x + 3, 73.5, { maxWidth: cardWidth - 6 });
+  });
+
+  let y = 90;
+  pdf.setTextColor(16, 30, 50);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(10.5);
+  pdf.text('Quarter-by-Quarter Summary', 14, y);
+  y += 6;
+
+  // Table header
+  pdf.setFillColor(16, 30, 50);
+  pdf.rect(14, y - 4, pageWidth - 28, 7.5, 'F');
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFontSize(8);
+  pdf.text('Quarter', 17, y + 1);
+  pdf.text('Income', 72, y + 1, { align: 'right' });
+  pdf.text('Expenses', 110, y + 1, { align: 'right' });
+  pdf.text('Est. Tax', 148, y + 1, { align: 'right' });
+  pdf.text('Net Cash', pageWidth - 17, y + 1, { align: 'right' });
+  y += 7.5;
+
+  params.quarters.forEach((q, idx) => {
+    pdf.setFillColor(idx % 2 === 0 ? 250 : 244, idx % 2 === 0 ? 251 : 246, idx % 2 === 0 ? 253 : 250);
+    pdf.rect(14, y - 4, pageWidth - 28, 7.5, 'F');
+    pdf.setTextColor(15, 23, 42);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8.2);
+    pdf.text(q.quarter, 17, y + 1);
+    pdf.setFont('helvetica', 'normal');
+    pdf.text(formatCurrency(q.income, params.currency), 72, y + 1, { align: 'right' });
+    pdf.text(formatCurrency(q.expenses, params.currency), 110, y + 1, { align: 'right' });
+    pdf.text(formatCurrency(q.estimatedTax, params.currency), 148, y + 1, { align: 'right' });
+    pdf.text(formatCurrency(q.net, params.currency), pageWidth - 17, y + 1, { align: 'right' });
+    y += 7.5;
+  });
+
+  y += 8;
+  pdf.setTextColor(16, 30, 50);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(10);
+  pdf.text('Annual Calculation Overview', 14, y);
+  y += 6;
+  const overview = [
+    ['Total records analysed', String(params.recordCount)],
+    ['Deductible adjustments applied', formatCurrency(params.deductibleTotal, params.currency)],
+    ['Taxable basis (after allowances)', formatCurrency(params.taxableBasis, params.currency)],
+    ['Effective annual tax rate', `${params.effectiveRate.toFixed(1)}%`],
+  ];
+  overview.forEach(([k, v]) => {
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(71, 85, 105);
+    pdf.text(k, 17, y);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setTextColor(15, 23, 42);
+    pdf.text(v, pageWidth - 17, y, { align: 'right' });
+    y += 6;
+  });
+
+  if (params.topCategories.length > 0) {
+    y += 6;
+    pdf.setTextColor(16, 30, 50);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(10);
+    pdf.text('Top Categories (Annual)', 14, y);
+    y += 6;
+    params.topCategories.slice(0, 6).forEach((cat) => {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(51, 65, 85);
+      pdf.text(cat.label, 17, y);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text(formatCurrency(cat.amount, params.currency), pageWidth - 17, y, { align: 'right' });
+      y += 5.8;
+    });
+  }
+
+  y += 6;
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(9.5);
+  pdf.setTextColor(16, 30, 50);
+  pdf.text('Methodology & Filing Notes', 14, y);
+  y += 5;
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(8);
+  pdf.setTextColor(71, 85, 105);
+  for (const note of params.notes.slice(0, 4)) {
+    const wrapped = pdf.splitTextToSize(`• ${note}`, pageWidth - 28);
+    pdf.text(wrapped, 14, y);
+    y += wrapped.length * 4.2 + 1;
+  }
+
+  drawReportFooterAndWatermark(pdf);
+  pdf.save(
+    `noryva-annual-tax-report-${params.taxYear}-${params.countryName.toLowerCase().replace(/\s+/g, '-')}.pdf`
+  );
+}
+

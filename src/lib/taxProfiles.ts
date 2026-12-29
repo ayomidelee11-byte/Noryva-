@@ -1,9 +1,9 @@
 import rawProfiles from '@/src/data/taxProfiles.json';
 import type { CountryCode, CurrencyCode } from '@/src/types';
 
-export type CalculatorCountryCode = 'NG' | 'UK' | 'CA' | 'CN' | 'US';
+export type CalculatorCountryCode = 'NG' | 'GH' | 'UK' | 'CA' | 'CN' | 'US';
 
-export const SUPPORTED_COUNTRY_ORDER: readonly CalculatorCountryCode[] = ['NG', 'UK', 'CA', 'CN', 'US'] as const;
+export const SUPPORTED_COUNTRY_ORDER: readonly CalculatorCountryCode[] = ['NG', 'GH', 'UK', 'CA', 'CN', 'US'] as const;
 
 export interface ProfileBracket {
   min: number;
@@ -140,6 +140,7 @@ export function mapCountryToProfileCode(code?: CountryCode | string | null): Cal
   if (!code) return 'NG';
   const upper = code.trim().toUpperCase();
   if (upper === 'NG' || upper === 'NIGERIA') return 'NG';
+  if (upper === 'GH' || upper === 'GHANA') return 'GH';
   if (upper === 'GB' || upper === 'UK') return 'UK';
   if (upper === 'CA') return 'CA';
   if (upper === 'CN') return 'CN';
@@ -294,6 +295,37 @@ export function computeStatutoryTax(
       notes: [
         'First ₦800,000 of chargeable income is taxed at 0% under the Nigeria Tax Act 2025 (effective Jan 1, 2026).',
         `Rent relief is capped at 20% of annual rent paid up to ₦${rentCap.toLocaleString('en-US')}.`,
+      ],
+    };
+  }
+
+  if (profile.code === 'GH') {
+    const ssnitDefault = Math.round(grossIncome * (profile.pensionDefaultRate ?? 0.055) * 100) / 100;
+    const statutoryReliefs = extraSheetDeductions > 0 ? extraSheetDeductions : ssnitDefault;
+    const taxableIncome = Math.max(0, grossIncome - statutoryReliefs);
+    const { total: primaryTaxRaw, breakdown } = runProgressiveBrackets(taxableIncome, profile.brackets);
+    const primaryTax = applyRounding(primaryTaxRaw, profile.roundingMode);
+    const netIncome = applyRounding(grossIncome - statutoryReliefs - primaryTax, profile.roundingMode);
+    const effectiveRate = grossIncome > 0 ? (primaryTax / grossIncome) * 100 : 0;
+
+    return {
+      grossIncome,
+      standardAllowance: profile.zeroRateThreshold ?? 5880,
+      statutoryReliefs,
+      rentReliefApplied: 0,
+      taxableIncome,
+      primaryTax,
+      secondaryTax: 0,
+      secondaryTaxLabel: null,
+      totalTax: primaryTax,
+      netIncome,
+      effectiveRate,
+      bandBreakdown: breakdown,
+      notes: [
+        'First ₵5,880 of annual chargeable income is taxed at 0% under the GRA PAYE schedule.',
+        extraSheetDeductions > 0
+          ? 'Using your entered deductions/SSNIT reliefs from the sheet.'
+          : 'Default 5.5% SSNIT Tier 1 employee contribution applied; override via deduction cells anytime.',
       ],
     };
   }

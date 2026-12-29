@@ -3,11 +3,11 @@
 
 :root,
 [data-theme="light"] {
-  --bg-canvas: #F7F8FA;
-  --bg-surface-secondary: #E8EDF4;
+  --bg-canvas: #FFFFFF;
+  --bg-surface-secondary: #F8FAFC;
   --bg-panel: #FFFFFF;
-  --bg-panel-subtle: #E8EDF4;
-  --bg-header: rgba(247, 248, 250, 0.96);
+  --bg-panel-subtle: #F1F5F9;
+  --bg-header: rgba(255, 255, 255, 0.96);
   --bg-periwinkle: #DCE5F7;
   --bg-lavender: #ECE9FF;
   --text-primary: #0F172A;
@@ -26,7 +26,7 @@
   --delta-negative: #F97316;
   --hero-grad-start: #0F172A;
   --hero-grad-end: #334155;
-  --hero-scrim: linear-gradient(90deg, #F7F8FA 0%, #F7F8FA 38%, rgba(247, 248, 250, 0.88) 56%, rgba(247, 248, 250, 0.18) 80%, rgba(247, 248, 250, 0.04) 100%);
+  --hero-scrim: linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 42%, rgba(255, 255, 255, 0.92) 60%, rgba(255, 255, 255, 0.45) 85%, rgba(255, 255, 255, 0.15) 100%);
   color-scheme: light;
 }
 
@@ -89,12 +89,16 @@
     color: var(--text-primary);
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     transition: background-color 180ms ease, color 180ms ease;
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -162,9 +166,9 @@
   .hero-scrim-overlay {
     background: linear-gradient(
       180deg,
-      rgba(247, 248, 250, 0.94) 0%,
-      rgba(247, 248, 250, 0.90) 58%,
-      rgba(247, 248, 250, 0.65) 100%
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(255, 255, 255, 0.92) 58%,
+      rgba(255, 255, 255, 0.72) 100%
     );
   }
   [data-theme="dark"] .hero-scrim-overlay {

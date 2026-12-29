@@ -10,6 +10,7 @@ export interface CurrencyMeta {
 
 export const CURRENCIES: Record<CurrencyCode, CurrencyMeta> = {
   NGN: { code: 'NGN', name: 'Nigerian Naira', locale: 'en-NG', symbolFallback: '₦', usdRate: 1520 },
+  GHS: { code: 'GHS', name: 'Ghanaian Cedi', locale: 'en-GH', symbolFallback: '₵', usdRate: 15.2 },
   USD: { code: 'USD', name: 'US Dollar', locale: 'en-US', symbolFallback: '$', usdRate: 1 },
   CAD: { code: 'CAD', name: 'Canadian Dollar', locale: 'en-CA', symbolFallback: 'CA$', usdRate: 1.37 },
   CNY: { code: 'CNY', name: 'Chinese Yuan', locale: 'zh-CN', symbolFallback: '¥', usdRate: 7.25 },
@@ -41,6 +42,8 @@ export function formatCurrency(
     }).format(safeAmount);
     if (currency === 'NGN' && formatted.includes('NGN')) {
       formatted = formatted.replace(/NGN\s?/g, '₦');
+    } else if (currency === 'GHS' && formatted.includes('GHS')) {
+      formatted = formatted.replace(/GHS\s?/g, '₵');
     } else if (currency === 'CAD' && !formatted.includes('CA$') && formatted.includes('$')) {
       formatted = formatted.replace('$', 'CA$');
     }

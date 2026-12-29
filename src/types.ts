@@ -1,5 +1,5 @@
-export type CurrencyCode = 'NGN' | 'GBP' | 'CAD' | 'CNY' | 'USD' | 'EUR' | 'KES' | 'ZAR' | 'AUD';
-export type CountryCode = 'NG' | 'US' | 'CA' | 'CN' | 'GB' | 'DE' | 'KE' | 'ZA';
+export type CurrencyCode = 'NGN' | 'GHS' | 'GBP' | 'CAD' | 'CNY' | 'USD' | 'EUR' | 'KES' | 'ZAR' | 'AUD';
+export type CountryCode = 'NG' | 'GH' | 'US' | 'CA' | 'CN' | 'GB' | 'DE' | 'KE' | 'ZA';
 export type UserType = 'individual' | 'freelancer' | 'entrepreneur' | 'msme';
 export type FilingStatus = 'single' | 'married_joint' | 'company' | 'sole_proprietor';
 export type TransactionStatus = 'verified' | 'needs_review';
@@ -199,7 +199,7 @@ export const PLAN_PRICING: Record<
     priceUsd: 9,
     periodLabel: 'per week',
     savingsTag: null,
-    description: 'Flexible short-term access for filing sprints.',
+    description: 'For a quick tax check or a filing deadline.',
     days: 7,
   },
   monthly: {
@@ -207,7 +207,7 @@ export const PLAN_PRICING: Record<
     priceUsd: 24,
     periodLabel: 'per month',
     savingsTag: null,
-    description: 'Consistent monthly financial tracking and reviews.',
+    description: 'Stay on top of your money, month after month.',
     days: 30,
   },
   quarterly: {
@@ -215,7 +215,7 @@ export const PLAN_PRICING: Record<
     priceUsd: 59,
     periodLabel: 'per quarter',
     savingsTag: 'Save 18%',
-    description: 'Built around estimated tax and reporting cycles.',
+    description: "Plan ahead and see your tax position before it's due.",
     days: 90,
   },
   yearly: {
@@ -223,7 +223,7 @@ export const PLAN_PRICING: Record<
     priceUsd: 199,
     periodLabel: 'per year',
     savingsTag: 'Save 31%',
-    description: 'Full-year clarity across every jurisdiction and export.',
+    description: 'The complete Noryva experience for the whole year.',
     days: 365,
   },
 };

@@ -119,6 +119,39 @@ export const TAX_RULES: Record<CountryCode, JurisdictionRule> = {
       { title: 'Companies Income Tax Filing Check', dueDate: '2026-06-30', category: 'Corporate Tax' },
     ],
   },
+  GH: {
+    countryCode: 'GH',
+    countryName: 'Ghana',
+    currency: 'GHS',
+    taxYear: 2026,
+    ruleVersion: 'GH-GRA-2026.1',
+    effectiveDate: '2026-01-01',
+    authorityName: 'Ghana Revenue Authority (GRA PAYE Illustrative Schedule)',
+    standardAllowance: {
+      single: 5880,
+      married_joint: 5880,
+      sole_proprietor: 5880,
+      company: 0,
+    },
+    corporateFlatRate: 0.25,
+    bands: [
+      { upTo: 1320, rate: 0.05, label: '5% Band (₵5,880–₵7,200)' },
+      { upTo: 2880, rate: 0.1, label: '10% Band (₵7,200–₵8,760)' },
+      { upTo: 40880, rate: 0.175, label: '17.5% Band (₵8,760–₵46,760)' },
+      { upTo: 232880, rate: 0.25, label: '25% Band (₵46,760–₵238,760)' },
+      { upTo: 599120, rate: 0.3, label: '30% Band (₵238,760–₵605,000)' },
+      { upTo: null, rate: 0.35, label: '35% Top Band (> ₵605,000)' },
+    ],
+    notes: [
+      'First ₵5,880 of annual chargeable income is taxed at 0% before progressive 5%–35% PAYE bands.',
+      'Company status reflects the standard 25% corporate tax benchmark. Verify final obligations with GRA.',
+    ],
+    upcomingDeadlines: [
+      { title: 'Monthly PAYE & SSNIT Remittance', dueDate: '2026-05-15', category: 'Estimated Tax' },
+      { title: 'Annual Personal Income Tax Return (GRA)', dueDate: '2026-04-30', category: 'Annual Return' },
+      { title: 'Corporate Income Tax Filing Check', dueDate: '2026-04-30', category: 'Corporate Tax' },
+    ],
+  },
   CN: {
     countryCode: 'CN',
     countryName: 'China',
@@ -280,7 +313,7 @@ export const TAX_RULES: Record<CountryCode, JurisdictionRule> = {
   },
 };
 
-const RULE_PRIORITY: CountryCode[] = ['NG', 'GB', 'CA', 'CN', 'US', 'DE', 'KE', 'ZA'];
+const RULE_PRIORITY: CountryCode[] = ['NG', 'GH', 'GB', 'CA', 'CN', 'US', 'DE', 'KE', 'ZA'];
 
 export const JURISDICTION_LIST = RULE_PRIORITY.map((code) => TAX_RULES[code]).filter(Boolean);
 

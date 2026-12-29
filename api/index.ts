@@ -126,6 +126,17 @@ const taxRules: TaxRuleRecord[] = [
     updatedAt: '2026-01-01T00:00:00.000Z',
   },
   {
+    id: 'gh-2026',
+    countryCode: 'GH',
+    countryName: 'Ghana',
+    taxYear: 2026,
+    ruleVersion: 'GH-GRA-2026.1',
+    effectiveDate: '2026-01-01',
+    currency: 'GHS',
+    status: 'active',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
     id: 'us-2026',
     countryCode: 'US',
     countryName: 'United States',
@@ -208,6 +219,363 @@ const directoryUsers = new Map<string, AuditUserRecord>();
 const auditLogs: AuditLogEntry[] = [];
 const exportCounts = { CSV: 0, PDF: 0, PNG: 0 };
 let totalAiQueries = 0;
+
+// Server-side plan entitlements (kept in sync with src/lib/planLimits.ts; zero relative imports for Vercel bundling)
+type ServerPlanTier = 'trial' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+type PaidPlanCadence = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+
+interface ServerPlanEntitlement {
+  tier: ServerPlanTier;
+  label: string;
+  aiLimit: number;
+  aiPeriodLabel: string;
+  spreadsheet: boolean;
+  advancedGraphs: boolean;
+  quarterlyReport: boolean;
+  annualReport: boolean;
+  prioritySupport: boolean;
+  exportPdf: boolean;
+  exportCsv: boolean;
+  exportPng: boolean;
+  allowedCountries: string[];
+}
+
+const SERVER_ALL_LIVE_COUNTRIES = ['NG', 'GH', 'US', 'GB', 'CA', 'CN', 'DE', 'KE', 'ZA'];
+
+const SERVER_PLAN_ENTITLEMENTS: Record<ServerPlanTier, ServerPlanEntitlement> = {
+  trial: {
+    tier: 'trial',
+    label: 'Free Trial',
+    aiLimit: 30,
+    aiPeriodLabel: '60 trial points',
+    spreadsheet: false,
+    advancedGraphs: false,
+    quarterlyReport: false,
+    annualReport: false,
+    prioritySupport: false,
+    exportPdf: true,
+    exportCsv: false,
+    exportPng: false,
+    allowedCountries: ['NG'],
+  },
+  weekly: {
+    tier: 'weekly',
+    label: 'Weekly',
+    aiLimit: 20,
+    aiPeriodLabel: 'per week',
+    spreadsheet: false,
+    advancedGraphs: false,
+    quarterlyReport: false,
+    annualReport: false,
+    prioritySupport: false,
+    exportPdf: true,
+    exportCsv: false,
+    exportPng: false,
+    allowedCountries: ['NG'],
+  },
+  monthly: {
+    tier: 'monthly',
+    label: 'Monthly',
+    aiLimit: 150,
+    aiPeriodLabel: 'per month',
+    spreadsheet: true,
+    advancedGraphs: false,
+    quarterlyReport: false,
+    annualReport: false,
+    prioritySupport: false,
+    exportPdf: true,
+    exportCsv: true,
+    exportPng: false,
+    allowedCountries: ['NG'],
+  },
+  quarterly: {
+    tier: 'quarterly',
+    label: 'Quarterly',
+    aiLimit: 600,
+    aiPeriodLabel: 'per quarter',
+    spreadsheet: true,
+    advancedGraphs: true,
+    quarterlyReport: true,
+    annualReport: false,
+    prioritySupport: false,
+    exportPdf: true,
+    exportCsv: true,
+    exportPng: true,
+    allowedCountries: ['NG', 'GH'],
+  },
+  yearly: {
+    tier: 'yearly',
+    label: 'Yearly',
+    aiLimit: 3000,
+    aiPeriodLabel: 'per year',
+    spreadsheet: true,
+    advancedGraphs: true,
+    quarterlyReport: true,
+    annualReport: true,
+    prioritySupport: true,
+    exportPdf: true,
+    exportCsv: true,
+    exportPng: true,
+    allowedCountries: SERVER_ALL_LIVE_COUNTRIES,
+  },
+};
+
+interface SupportTicketRecord {
+  id: string;
+  userId: string;
+  email: string;
+  subject: string;
+  category: 'Tax Calculation' | 'Reports & Exports' | 'Billing & Plan' | 'Account & Security' | 'General';
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved';
+  slaLabel: string;
+  createdAt: string;
+}
+
+const supportTickets: SupportTicketRecord[] = [];
+
+const VALID_PAID_PLANS = new Set<PaidPlanCadence>(['weekly', 'monthly', 'quarterly', 'yearly']);
+const aiUsageCounters = new Map<string, number>();
+
+function getNextPlanTier(plan: ServerPlanTier): PaidPlanCadence {
+  if (plan === 'trial' || plan === 'weekly') return 'monthly';
+  if (plan === 'monthly') return 'quarterly';
+  return 'yearly';
+}
+
+function getPeriodWindow(plan: ServerPlanTier): { key: string; startIso: string } {
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+
+  if (plan === 'weekly') {
+    const tmp = new Date(Date.UTC(y, m, now.getUTCDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() - dayNum + 1);
+    const weekStartIso = tmp.toISOString();
+    const jan4 = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 4));
+    const weekNo = Math.ceil((((tmp.getTime() - jan4.getTime()) / 86400000) + jan4.getUTCDay() + 1) / 7);
+    return {
+      key: `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`,
+      startIso: weekStartIso,
+    };
+  }
+  if (plan === 'monthly') {
+    return {
+      key: `${y}-${String(m + 1).padStart(2, '0')}`,
+      startIso: new Date(Date.UTC(y, m, 1)).toISOString(),
+    };
+  }
+  if (plan === 'quarterly') {
+    const q = Math.floor(m / 3) + 1;
+    return {
+      key: `${y}-Q${q}`,
+      startIso: new Date(Date.UTC(y, (q - 1) * 3, 1)).toISOString(),
+    };
+  }
+  if (plan === 'yearly') {
+    return {
+      key: `${y}`,
+      startIso: new Date(Date.UTC(y, 0, 1)).toISOString(),
+    };
+  }
+  return { key: 'trial', startIso: '1970-01-01T00:00:00.000Z' };
+}
+
+async function resolveCallerPlan(req: Request): Promise<{
+  subjectKey: string;
+  verifiedUserId: string | null;
+  plan: ServerPlanTier;
+}> {
+  const authHeader = req.headers.authorization;
+  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const sb = getSupabaseAdmin();
+
+  if (sb && bearer) {
+    try {
+      const { data: userData, error: userErr } = await sb.auth.getUser(bearer);
+      if (!userErr && userData?.user?.id) {
+        const uid = userData.user.id;
+        const { data: subRow, error: subErr } = await sb
+          .from('subscriptions')
+          .select('plan_cadence,status,renewal_date')
+          .eq('user_id', uid)
+          .maybeSingle();
+        if (
+          !subErr &&
+          subRow &&
+          subRow.status === 'active' &&
+          typeof subRow.plan_cadence === 'string' &&
+          VALID_PAID_PLANS.has(subRow.plan_cadence as PaidPlanCadence)
+        ) {
+          const renewalMs = subRow.renewal_date ? Date.parse(String(subRow.renewal_date)) : Infinity;
+          if (!Number.isFinite(renewalMs) || renewalMs > Date.now()) {
+            return {
+              subjectKey: uid,
+              verifiedUserId: uid,
+              plan: subRow.plan_cadence as PaidPlanCadence,
+            };
+          }
+        }
+        return { subjectKey: uid, verifiedUserId: uid, plan: 'trial' };
+      }
+    } catch {
+      // Fail closed to trial
+    }
+  }
+
+  // Without a verified Supabase service-role lookup, always fail closed to 'trial'
+  // (never trust client-supplied plan tiers).
+  const bodyUid = cleanText(req.body?.userId, 128);
+  const safeBodyUid = bodyUid && /^[a-zA-Z0-9_-]+$/.test(bodyUid) ? bodyUid : '';
+  const fallbackKey = safeBodyUid || `ip_${req.ip || req.socket.remoteAddress || 'anon'}`;
+  return { subjectKey: fallbackKey, verifiedUserId: null, plan: 'trial' };
+}
+
+async function getServerAiUsageCount(
+  subjectKey: string,
+  verifiedUserId: string | null,
+  plan: ServerPlanTier
+): Promise<{ used: number; periodKey: string }> {
+  const { key: periodKey, startIso } = getPeriodWindow(plan);
+  const counterKey = `${subjectKey}:${periodKey}`;
+  const memCount = aiUsageCounters.get(counterKey) || 0;
+  const sb = getSupabaseAdmin();
+  if (sb && verifiedUserId) {
+    try {
+      const { count, error } = await sb
+        .from('ai_conversations')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', verifiedUserId)
+        .eq('role', 'user')
+        .gte('created_at', startIso);
+      if (!error && typeof count === 'number') {
+        return { used: Math.max(count, memCount), periodKey };
+      }
+    } catch {
+      // Fallback to in-memory counter
+    }
+  }
+  return { used: memCount, periodKey };
+}
+
+function incrementServerAiUsage(subjectKey: string, periodKey: string): number {
+  const counterKey = `${subjectKey}:${periodKey}`;
+  const next = (aiUsageCounters.get(counterKey) || 0) + 1;
+  aiUsageCounters.set(counterKey, next);
+  return next;
+}
+
+function evaluateFeatureAccess(
+  plan: ServerPlanTier,
+  feature: string,
+  countryCode?: string
+): { allowed: boolean; requiredPlan?: PaidPlanCadence; featureLabel?: string; error?: string } {
+  const ent = SERVER_PLAN_ENTITLEMENTS[plan];
+  const f = feature.trim().toLowerCase();
+
+  if (f === 'calculator_ng' || f === 'tracking' || f === 'basic_graphs' || f === 'export_pdf') {
+    return { allowed: true };
+  }
+  if (f === 'spreadsheet') {
+    if (ent.spreadsheet) return { allowed: true };
+    return {
+      allowed: false,
+      requiredPlan: 'monthly',
+      featureLabel: 'Spreadsheet workspace',
+      error: 'The Spreadsheet workspace is included on Monthly, Quarterly, and Yearly plans.',
+    };
+  }
+  if (f === 'export_csv') {
+    if (ent.exportCsv) return { allowed: true };
+    return {
+      allowed: false,
+      requiredPlan: 'monthly',
+      featureLabel: 'CSV export',
+      error: 'CSV export is included on Monthly, Quarterly, and Yearly plans.',
+    };
+  }
+  if (f === 'advanced_graphs') {
+    if (ent.advancedGraphs) return { allowed: true };
+    return {
+      allowed: false,
+      requiredPlan: 'quarterly',
+      featureLabel: 'Advanced graphs and trend analysis',
+      error: 'Advanced graphs and trend analysis are included on Quarterly and Yearly plans.',
+    };
+  }
+  if (f === 'export_png') {
+    if (ent.exportPng) return { allowed: true };
+    return {
+      allowed: false,
+      requiredPlan: 'quarterly',
+      featureLabel: 'PNG export',
+      error: 'PNG export is included on Quarterly and Yearly plans.',
+    };
+  }
+  if (f === 'quarterly_report') {
+    if (ent.quarterlyReport) return { allowed: true };
+    return {
+      allowed: false,
+      requiredPlan: 'quarterly',
+      featureLabel: 'Quarterly tax summary report',
+      error: 'Quarterly tax summary reports are included on Quarterly and Yearly plans.',
+    };
+  }
+  if (f === 'annual_report') {
+    if (ent.annualReport) return { allowed: true };
+    return {
+      allowed: false,
+      requiredPlan: 'yearly',
+      featureLabel: 'Annual tax report',
+      error: 'Annual tax reports are included on the Yearly plan.',
+    };
+  }
+  if (f === 'priority_support') {
+    if (ent.prioritySupport) return { allowed: true };
+    return {
+      allowed: false,
+      requiredPlan: 'yearly',
+      featureLabel: 'Priority support',
+      error: 'Priority support (under 4 business hours SLA) is included on the Yearly plan.',
+    };
+  }
+  if (f === 'country_global' || f.startsWith('country:')) {
+    const requested = (countryCode || (f.startsWith('country:') ? f.slice(8) : '')).trim().toUpperCase();
+    if (!requested || ent.allowedCountries.includes(requested)) {
+      if (f === 'country_global' && plan !== 'yearly') {
+        return {
+          allowed: false,
+          requiredPlan: 'yearly',
+          featureLabel: 'All countries tax calculator',
+          error: 'Multi-country tax calculations (USA, UK, Canada, and more) require the Yearly plan.',
+        };
+      }
+      return { allowed: true };
+    }
+    if (requested === 'GH') {
+      return {
+        allowed: false,
+        requiredPlan: 'quarterly',
+        featureLabel: 'Ghana tax calculator',
+        error: 'Ghana tax calculations are included on Quarterly and Yearly plans.',
+      };
+    }
+    return {
+      allowed: false,
+      requiredPlan: 'yearly',
+      featureLabel: `${requested} tax calculator`,
+      error: `Tax calculations for ${requested} require the Yearly plan.`,
+    };
+  }
+
+  return {
+    allowed: false,
+    requiredPlan: 'yearly',
+    featureLabel: 'this feature',
+    error: 'This feature is not available on your current plan.',
+  };
+}
 
 // Rate limiting for login attempts
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -391,6 +759,130 @@ export function createApiApp(): express.Express {
     res.json({ rules });
   });
 
+  // Server-authoritative plan entitlements & AI quota summary
+  app.get('/api/entitlements', async (req, res) => {
+    const { subjectKey, verifiedUserId, plan } = await resolveCallerPlan(req);
+    const ent = SERVER_PLAN_ENTITLEMENTS[plan];
+    const { used, periodKey } = await getServerAiUsageCount(subjectKey, verifiedUserId, plan);
+    res.json({
+      plan,
+      planLabel: ent.label,
+      aiLimit: ent.aiLimit,
+      aiUsed: used,
+      aiRemaining: Math.max(0, ent.aiLimit - used),
+      aiPeriodLabel: ent.aiPeriodLabel,
+      periodKey,
+      entitlements: ent,
+    });
+  });
+
+  // Server-authoritative feature gate check (never trusts client-supplied plan)
+  app.post('/api/entitlements/check', async (req, res) => {
+    const feature = cleanText(req.body?.feature, 48);
+    if (!feature) {
+      res.status(400).json({ error: 'Feature key is required.' });
+      return;
+    }
+    const countryCode = cleanText(req.body?.countryCode, 4).toUpperCase();
+    const { plan } = await resolveCallerPlan(req);
+    const result = evaluateFeatureAccess(plan, feature, countryCode);
+    if (!result.allowed) {
+      res.status(403).json({
+        allowed: false,
+        code: 'UPGRADE_REQUIRED',
+        plan,
+        requiredPlan: result.requiredPlan,
+        featureLabel: result.featureLabel,
+        error: result.error,
+      });
+      return;
+    }
+    res.json({ allowed: true, plan });
+  });
+
+  // Priority Support ticket endpoints (server-gated to Yearly plan)
+  app.get('/api/support/tickets', async (req, res) => {
+    const { subjectKey, verifiedUserId, plan } = await resolveCallerPlan(req);
+    const uid = verifiedUserId || subjectKey;
+    const access = evaluateFeatureAccess(plan, 'priority_support');
+    if (!access.allowed) {
+      res.status(403).json({
+        allowed: false,
+        code: 'UPGRADE_REQUIRED',
+        plan,
+        requiredPlan: access.requiredPlan,
+        featureLabel: access.featureLabel,
+        error: access.error,
+        tickets: [],
+      });
+      return;
+    }
+    const mine = supportTickets.filter((t) => t.userId === uid);
+    res.json({ tickets: mine });
+  });
+
+  app.post('/api/support/tickets', async (req, res) => {
+    const { subjectKey, verifiedUserId, plan } = await resolveCallerPlan(req);
+    const access = evaluateFeatureAccess(plan, 'priority_support');
+    if (!access.allowed) {
+      res.status(403).json({
+        allowed: false,
+        code: 'UPGRADE_REQUIRED',
+        plan,
+        requiredPlan: access.requiredPlan,
+        featureLabel: access.featureLabel,
+        error: access.error,
+      });
+      return;
+    }
+
+    const subject = cleanText(req.body?.subject, 120);
+    const message = cleanText(req.body?.message, 1500);
+    const email = cleanText(req.body?.email, 254);
+    const allowedCategories = new Set<SupportTicketRecord['category']>([
+      'Tax Calculation',
+      'Reports & Exports',
+      'Billing & Plan',
+      'Account & Security',
+      'General',
+    ]);
+    const rawCat = cleanText(req.body?.category, 40) as SupportTicketRecord['category'];
+    const category = allowedCategories.has(rawCat) ? rawCat : 'General';
+
+    if (subject.length < 3) {
+      res.status(400).json({ error: 'Please enter a short subject (at least 3 characters).' });
+      return;
+    }
+    if (message.length < 10) {
+      res.status(400).json({ error: 'Please describe your request (at least 10 characters).' });
+      return;
+    }
+
+    const uid = verifiedUserId || subjectKey;
+    const ticket: SupportTicketRecord = {
+      id: `NRY-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      userId: uid,
+      email,
+      subject,
+      category,
+      message,
+      status: 'open',
+      slaLabel: 'Priority SLA · Under 4 business hours',
+      createdAt: new Date().toISOString(),
+    };
+    supportTickets.unshift(ticket);
+    if (supportTickets.length > 500) supportTickets.length = 500;
+
+    appendAuditLog({
+      type: 'export',
+      userId: uid,
+      detail: `Priority support ticket ${ticket.id}: ${ticket.subject}`,
+      meta: ticket.category,
+    });
+
+    res.status(201).json({ ticket });
+  });
+
   // Sync workspace user & audit event (strictly sanitized)
   app.post('/api/audit/sync-user', (req, res) => {
     const userId = cleanText(req.body?.userId, 128);
@@ -552,6 +1044,29 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      // Enforce per-plan AI quota server-side BEFORE calling Gemini
+      const { subjectKey, verifiedUserId, plan } = await resolveCallerPlan(req);
+      const ent = SERVER_PLAN_ENTITLEMENTS[plan];
+      const { used: currentAiUsed, periodKey } = await getServerAiUsageCount(
+        subjectKey,
+        verifiedUserId,
+        plan
+      );
+      if (currentAiUsed >= ent.aiLimit) {
+        const nextPlan = getNextPlanTier(plan);
+        res.status(429).json({
+          error: `You have reached your limit of ${ent.aiLimit} AI questions (${ent.aiPeriodLabel}). Upgrade to ${SERVER_PLAN_ENTITLEMENTS[nextPlan].label} to continue.`,
+          code: 'QUOTA_EXCEEDED',
+          plan,
+          requiredPlan: nextPlan,
+          featureLabel: 'AI assistant questions',
+          aiUsed: currentAiUsed,
+          aiLimit: ent.aiLimit,
+          aiPeriodLabel: ent.aiPeriodLabel,
+        });
+        return;
+      }
+
       const context = req.body?.context && typeof req.body.context === 'object' ? req.body.context : {};
       const countryCode = cleanText(context.countryCode, 2).toUpperCase() || 'NG';
       const countryName = cleanText(context.countryName, 60) || countryCode;
@@ -614,11 +1129,12 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      const nextAiUsed = incrementServerAiUsage(subjectKey, periodKey);
       totalAiQueries += 1;
       appendAuditLog({
         type: 'ai_query',
-        userId,
-        detail: `AI query grounded in ${recordsUsedCount} records`,
+        userId: verifiedUserId || userId,
+        detail: `AI query grounded in ${recordsUsedCount} records (${plan})`,
         meta: ruleVersion,
       });
 
@@ -626,6 +1142,10 @@ export function createApiApp(): express.Express {
         reply,
         recordsUsedCount,
         ruleVersion,
+        plan,
+        aiUsed: nextAiUsed,
+        aiLimit: ent.aiLimit,
+        aiRemaining: Math.max(0, ent.aiLimit - nextAiUsed),
         guidanceNote: `Grounded in ${countryName} (${ruleVersion}) rule metadata and ${recordsUsedCount} workspace records.`,
       });
     } catch (err: unknown) {

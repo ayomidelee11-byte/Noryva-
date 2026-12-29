@@ -2,23 +2,28 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
+  Calculator,
   Check,
-  Compass,
-  Eye,
+  Clock,
+  Download,
   Menu,
+  Minus,
   Play,
   PlayCircle,
   ShieldCheck,
+  Wallet,
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/src/components/BrandMark';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
 import { FloatingAiFab } from '@/src/components/FloatingAiFab';
 import { PLAN_PRICING, type PlanCadence } from '@/src/types';
+import { COMPARISON_ROWS, PLAN_CARD_META, PLAN_ORDER } from '@/src/lib/planLimits';
 import type { CalculatorCountryCode } from '@/src/lib/taxProfiles';
 
 const LazyTaxAnalysisSheet = lazy(() => import('@/src/components/TaxAnalysisSheet'));
 const LazyDemoWalkthroughModal = lazy(() => import('@/src/components/demo/DemoWalkthroughModal'));
+import { ProductShowcaseFrame } from '@/src/components/demo/ProductShowcaseFrame';
 
 interface MarketingPageProps {
   isAuthenticated: boolean;
@@ -28,14 +33,30 @@ interface MarketingPageProps {
   onOpenHelp: () => void;
   onOpenWorkspace: () => void;
   onOpenAdminLogin: () => void;
+  onOpenPrivacy: () => void;
+  onOpenTerms: () => void;
   onSelectPlan: (cadence: PlanCadence) => void;
 }
 
-const BENTO_WORKSPACE_WEBP = '/src/assets/images/bento_global_workspace.webp';
-const BENTO_TAX_WEBP = '/src/assets/images/bento_tax_clarity.webp';
-const PLAN_ORDER: PlanCadence[] = ['weekly', 'monthly', 'quarterly', 'yearly'];
+const HOW_IT_WORKS = [
+  {
+    icon: Wallet,
+    title: '01. Track money',
+    text: 'Log income and expenses in Naira or any major currency.',
+  },
+  {
+    icon: Calculator,
+    title: '02. Estimate tax',
+    text: 'Adapts to any tax year. Nigeria rules by default, switch globally anytime.',
+  },
+  {
+    icon: Download,
+    title: '03. Export reports',
+    text: 'Download clean Excel, CSV, PDF, or PNG files in one click.',
+  },
+];
 
-type SectionId = 'home' | 'mission-vision' | 'tax-analysis';
+type SectionId = 'home' | 'tax-analysis' | 'pricing';
 
 export function MarketingPage({
   isAuthenticated,
@@ -45,12 +66,13 @@ export function MarketingPage({
   onOpenHelp,
   onOpenWorkspace,
   onOpenAdminLogin,
+  onOpenPrivacy,
+  onOpenTerms,
   onSelectPlan,
 }: MarketingPageProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionId>(scrollToTax ? 'tax-analysis' : 'home');
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
 
   useEffect(() => {
@@ -65,9 +87,8 @@ export function MarketingPage({
   const progressBarRef = useRef<HTMLDivElement>(null);
   const heroSentinelRef = useRef<HTMLDivElement>(null);
 
-  // Active-section highlighting & Back-to-Top visibility via IntersectionObserver (no continuous scroll reads!)
   useEffect(() => {
-    const sections: SectionId[] = ['home', 'mission-vision', 'tax-analysis'];
+    const sections: SectionId[] = ['home', 'tax-analysis', 'pricing'];
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -87,9 +108,7 @@ export function MarketingPage({
 
     const sentinel = heroSentinelRef.current;
     const backObserver = new IntersectionObserver(
-      ([entry]) => {
-        setShowBackToTop(!entry.isIntersecting);
-      },
+      ([entry]) => setShowBackToTop(!entry.isIntersecting),
       { threshold: 0 }
     );
     if (sentinel) backObserver.observe(sentinel);
@@ -100,7 +119,6 @@ export function MarketingPage({
     };
   }, []);
 
-  // Lightweight GPU-composited scroll progress bar via transform: scaleX
   useEffect(() => {
     let rafId = 0;
     const updateProgress = () => {
@@ -131,23 +149,20 @@ export function MarketingPage({
     }`;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
-      {/* Sticky Top Navigation Bar — 3 zones + 2px Electric Cobalt scroll progress bar */}
-      <header className="sticky top-0 z-40 bg-[var(--bg-header)] border-b border-[var(--border-hairline)]">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
+      {/* Crisp White Sticky Header */}
+      <header className="sticky top-0 z-40 w-full bg-[var(--bg-header)] backdrop-blur-sm border-b border-[var(--border-hairline)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <a href="#home" className="shrink-0 whitespace-nowrap">
             <BrandMark />
           </a>
 
-          <nav className="hidden md:flex items-center gap-8" aria-label="Primary navigation">
-            <a href="#home" className={navLinkClass(activeSection === 'home')}>
-              Home
-            </a>
+          <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
             <a href="#tax-analysis" className={navLinkClass(activeSection === 'tax-analysis')}>
-              Tax Analysis
+              Calculator
             </a>
-            <a href="#mission-vision" className={navLinkClass(activeSection === 'mission-vision')}>
-              Mission &amp; Vision
+            <a href="#pricing" className={navLinkClass(activeSection === 'pricing')}>
+              Pricing
             </a>
             <button
               type="button"
@@ -158,12 +173,12 @@ export function MarketingPage({
             </button>
           </nav>
 
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          <div className="hidden md:flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setDemoOpen(true)}
-              title="Watch interactive walkthrough"
-              aria-label="Watch interactive walkthrough"
+              title="Watch quick demo"
+              aria-label="Watch quick demo"
               className="w-9 h-9 rounded-lg inline-flex items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#EAB308] hover:text-[#EAB308] transition-colors cursor-pointer shrink-0"
             >
               <PlayCircle className="w-4 h-4" />
@@ -178,13 +193,12 @@ export function MarketingPage({
             </button>
           </div>
 
-          <div className="md:hidden flex items-center gap-2">
+          <div className="md:hidden flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setDemoOpen(true)}
-              title="Watch demo walkthrough"
-              aria-label="Watch demo walkthrough"
-              className="w-9 h-9 rounded-lg inline-flex items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#EAB308] hover:text-[#EAB308] transition-colors cursor-pointer"
+              aria-label="Watch quick demo"
+              className="w-9 h-9 rounded-lg inline-flex items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#EAB308] cursor-pointer"
             >
               <PlayCircle className="w-4 h-4" />
             </button>
@@ -193,18 +207,14 @@ export function MarketingPage({
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation"
-              className="p-2 text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-lg cursor-pointer"
+              className="w-9 h-9 inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-lg cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
-        {/* 2px Electric Cobalt Scroll Progress Bar */}
-        <div
-          aria-hidden="true"
-          className="h-[2px] w-full bg-transparent overflow-hidden"
-        >
+        <div aria-hidden="true" className="h-[2px] w-full bg-transparent overflow-hidden">
           <div
             ref={progressBarRef}
             className="h-full w-full bg-[var(--accent-cobalt)] origin-left will-change-transform"
@@ -213,15 +223,12 @@ export function MarketingPage({
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] px-6 py-4 space-y-2.5">
-            <a href="#home" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium text-[var(--text-primary)]">
-              Home
-            </a>
+          <div className="md:hidden border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] px-5 py-3.5 space-y-2">
             <a href="#tax-analysis" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium text-[var(--text-primary)]">
-              Tax Analysis
+              Calculator
             </a>
-            <a href="#mission-vision" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium text-[var(--text-primary)]">
-              Mission &amp; Vision
+            <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium text-[var(--text-primary)]">
+              Pricing
             </a>
             <button
               type="button"
@@ -232,7 +239,7 @@ export function MarketingPage({
               className="flex items-center gap-2 w-full text-left py-2 text-sm font-medium text-[var(--text-primary)] cursor-pointer"
             >
               <PlayCircle className="w-4 h-4 text-[#EAB308]" />
-              Demo Walkthrough
+              Watch Demo
             </button>
             <button
               type="button"
@@ -258,228 +265,208 @@ export function MarketingPage({
         )}
       </header>
 
-      {/* Hero Section — Seamless Right-Hand CSS Background Layer + Directional Scrim */}
+      {/* Band 1: Clean White Hero — Clear Concept in 3 Seconds */}
       <section
         id="home"
-        className="relative overflow-hidden border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+        className="w-full bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)]"
       >
-        <div
-          aria-hidden="true"
-          className="hero-bg-layer absolute inset-y-0 right-0 w-full lg:w-[68%] pointer-events-none"
-        />
-        <div
-          aria-hidden="true"
-          className="hero-scrim-overlay absolute inset-0 pointer-events-none"
-        />
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 py-14 lg:py-20">
-          <div className="max-w-2xl">
-            <p className="eyebrow-label mb-4">
-              Global Financial Intelligence &amp; Tax Platform
-            </p>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="lg:col-span-6 min-w-0">
             <h1
-              className="font-display font-bold leading-[1.08] mb-6"
-              style={{ fontSize: 'clamp(2.35rem, 4.4vw, 3.75rem)', textWrap: 'balance' }}
+              className="font-display font-bold leading-[1.1] tracking-tight text-[var(--text-primary)] mb-4"
+              style={{ fontSize: 'clamp(2.1rem, 4.0vw, 3.2rem)', textWrap: 'balance' }}
             >
-              <span className="hero-headline-gradient">Financial clarity, built for </span>
-              <span className="gold-phrase">the world</span>
-              <span className="hero-headline-gradient">.</span>
+              Track your money.{' '}
+              <span className="gold-phrase">Estimate your tax</span>.
             </h1>
-            <p className="text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed max-w-xl mb-8">
-              Track multi-currency income and expenses, model liabilities live in an Excel-style tax grid, and ask guided AI questions grounded strictly in your records.
+            <p className="text-base text-[var(--text-secondary)] leading-relaxed max-w-lg mb-6">
+              Simple income tracking, adaptable multi-year tax estimates for Nigeria &amp; global markets, and one-click Excel or PDF exports.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={isAuthenticated ? onOpenWorkspace : onOpenLogin}
-                className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors cursor-pointer"
               >
-                {isAuthenticated ? 'Open Workspace' : 'Start 60-Point Free Trial'}
+                {isAuthenticated ? 'Open Workspace' : 'Start Free Trial'}
                 <ArrowRight className="w-4 h-4" />
               </button>
               <a
                 href="#tax-analysis"
-                className="inline-flex items-center px-6 py-3.5 text-sm font-semibold rounded-lg bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[var(--text-primary)] hover:border-[var(--accent-cobalt)] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center px-5 py-3 text-sm font-semibold rounded-lg bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[var(--text-primary)] hover:border-[var(--accent-cobalt)] transition-colors"
               >
-                Try Tax Analysis Grid
+                Try Calculator
               </a>
               <button
                 type="button"
                 onClick={() => setDemoOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-[var(--text-primary)] hover:text-[#EAB308] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:text-[#EAB308] transition-colors cursor-pointer"
               >
-                <span className="w-8 h-8 rounded-full bg-[#EAB308]/15 border border-[#EAB308]/45 text-[#EAB308] inline-flex items-center justify-center shrink-0">
-                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                <span className="w-7 h-7 rounded-full bg-[#EAB308]/15 border border-[#EAB308]/50 text-[#EAB308] inline-flex items-center justify-center shrink-0">
+                  <Play className="w-3 h-3 fill-current ml-0.5" />
                 </span>
-                Watch Demo
+                Full Tour
               </button>
             </div>
+          </div>
 
-            <p className="mt-6 text-xs text-[var(--text-secondary)] tabular-nums">
-              Nigeria Primary (NGN ₦ · 2026 NTA 2025) · UK · CA · CN · US · Export to .xlsx, .csv, .pdf &amp; .png
-            </p>
+          {/* Supabase-Style Clean Light Auto-Looping Product Video Frame */}
+          <div className="lg:col-span-6 min-w-0">
+            <ProductShowcaseFrame onOpenFullTour={() => setDemoOpen(true)} />
           </div>
         </div>
         <div ref={heroSentinelRef} className="h-px w-full" aria-hidden="true" />
       </section>
 
-      {/* Mission & Vision Split Section */}
-      <section id="mission-vision" className="max-w-7xl mx-auto px-6 py-12 w-full">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <article className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] border-t-2 border-t-[#EAB308] rounded-xl p-8">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="w-9 h-9 rounded-lg bg-[var(--bg-panel-subtle)] text-[#EAB308] flex items-center justify-center">
-                <Compass className="w-4 h-4" />
-              </span>
-              <p className="eyebrow-label">Our Mission</p>
-            </div>
-            <h2 className="font-display text-2xl font-bold text-[var(--text-primary)] mb-3">
-              Make financial and tax analysis fast, transparent, and accessible.
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              We strip away brittle spreadsheets and opaque tax estimators so individuals, freelancers, and MSMEs can see exact taxable bases, deductions, and net cash flow in seconds—across every currency they earn in.
-            </p>
-          </article>
-
-          <article className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] border-t-2 border-t-[#EAB308] rounded-xl p-8">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="w-9 h-9 rounded-lg bg-[var(--bg-panel-subtle)] text-[#EAB308] flex items-center justify-center">
-                <Eye className="w-4 h-4" />
-              </span>
-              <p className="eyebrow-label">Our Vision</p>
-            </div>
-            <h2 className="font-display text-2xl font-bold text-[var(--text-primary)] mb-3">
-              Empower smarter everyday financial decisions worldwide.
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              A calm, global workspace where every operator has trustworthy numbers, versioned compliance schedules, and disciplined AI guidance—ready to plan ahead instead of scrambling at year-end.
-            </p>
-          </article>
+      {/* Band 2: Compact 3-Step Overview */}
+      <section className="w-full bg-[var(--bg-surface-secondary)] border-b border-[var(--border-hairline)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {HOW_IT_WORKS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-5 flex items-start gap-3.5"
+                >
+                  <span className="w-9 h-9 rounded-lg bg-[#EAB308]/12 text-[#CA8A04] dark:text-[#EAB308] flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-display text-sm font-bold text-[var(--text-primary)] mb-1">
+                      {item.title}
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {item.text}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Code-Split Interactive Tax Analysis Spreadsheet Module */}
-      <section id="tax-analysis" className="max-w-7xl mx-auto px-6 pb-14 w-full scroll-mt-20">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-          <div>
-            <p className="eyebrow-label mb-2">Live Tax Analysis</p>
-            <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-              Excel-style precision, right in your browser.
-            </h2>
-          </div>
-          <p className="text-sm text-[var(--text-secondary)] max-w-md">
-            Starts on Nigeria&rsquo;s 2026 rules by default—switch between NG, UK, CA, CN, and US, adjust reliefs, and export live formulas to `.xlsx` or `.csv`.
+      {/* Band 3: Live Tax Calculator (self-contained horizontal scroll inside card) */}
+      <section id="tax-analysis" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 w-full min-w-0 scroll-mt-20">
+        <div className="mb-5">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            Try the live tax calculator
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Starts on Nigeria (NGN ₦). Switch countries or export to Excel anytime.
           </p>
         </div>
 
-        <Suspense
-          fallback={
-            <div className="h-80 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] flex items-center justify-center text-sm text-[var(--text-secondary)]">
-              Loading Tax Analysis Grid...
-            </div>
-          }
-        >
-          <LazyTaxAnalysisSheet initialCountry={initialCountry} />
-        </Suspense>
-      </section>
-
-      {/* Below-the-fold Lazy Media Bento Strip */}
-      <section className="max-w-7xl mx-auto px-6 pb-14 w-full">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl overflow-hidden flex flex-col">
-            <img
-              src={BENTO_WORKSPACE_WEBP}
-              alt="Clean organized financial workspace desk"
-              loading="lazy"
-              width={1000}
-              height={750}
-              referrerPolicy="no-referrer"
-              className="w-full h-56 object-cover"
-            />
-            <div className="p-6 flex-1 bg-[var(--bg-periwinkle)]/35 dark:bg-[var(--bg-panel)]">
-              <p className="eyebrow-label mb-1.5 text-[#1D35D8] dark:text-[#60A5FA]">Multi-Currency Workspace</p>
-              <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-2">
-                Connected Income &amp; Expense Ledgers
-              </h3>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                Keep accounting categories cleanly separated from tax deductibility, filter entries instantly, and export formatted PDF or PNG reports.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl overflow-hidden flex flex-col">
-            <img
-              src={BENTO_TAX_WEBP}
-              alt="Neatly arranged financial archive folders on desk"
-              loading="lazy"
-              width={1000}
-              height={750}
-              referrerPolicy="no-referrer"
-              className="w-full h-56 object-cover"
-            />
-            <div className="p-6 flex-1 bg-[var(--bg-lavender)]/45 dark:bg-[var(--bg-panel)]">
-              <p className="eyebrow-label mb-1.5 text-[#7C3AED] dark:text-[#A78BFA]">Nigeria Primary · 8 Jurisdictions</p>
-              <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-2">
-                Versioned Rules &amp; Compliance Calendar
-              </h3>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                Anchored on Nigeria (NGN ₦ · NTA 2025) with guided estimates across UK, Canada, China, US, Germany, Kenya, and South Africa.
-              </p>
-            </div>
-          </div>
+        <div className="w-full max-w-full min-w-0">
+          <Suspense
+            fallback={
+              <div className="h-64 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] flex items-center justify-center text-sm text-[var(--text-secondary)]">
+                Loading calculator...
+              </div>
+            }
+          >
+            <LazyTaxAnalysisSheet initialCountry={initialCountry} />
+          </Suspense>
         </div>
       </section>
 
-      {/* Pricing Section */}
-      <section id="pricing" className="border-t border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] py-14">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="max-w-2xl mb-12">
-            <p className="eyebrow-label mb-2">Pricing Plans</p>
-            <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-              Start with 60 free trial points.
+      {/* Band 4: Redesigned Pricing Section */}
+      <section id="pricing" className="border-t border-b border-[var(--border-hairline)] bg-[var(--bg-surface-secondary)] py-12 sm:py-14 scroll-mt-16">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 min-w-0">
+          <div className="mb-8 max-w-2xl">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+              Choose your plan
             </h2>
-            <p className="text-sm text-[var(--text-secondary)] mt-2.5 leading-relaxed">
-              Active subscriptions unlock full access to all platform features during the billing period.
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1.5">
+              Know your money. Know your tax. Start free with 60 trial points.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
             {PLAN_ORDER.map((cadence) => {
               const plan = PLAN_PRICING[cadence];
+              const meta = PLAN_CARD_META[cadence];
               const featured = cadence === 'yearly';
               return (
                 <div
                   key={cadence}
-                  className={`rounded-xl p-6 flex flex-col justify-between border ${
+                  className={`relative rounded-2xl p-5 flex flex-col justify-between border transition-colors ${
                     featured
-                      ? 'bg-[var(--bg-panel-subtle)] border-[#EAB308]'
-                      : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)]'
+                      ? 'bg-[var(--bg-panel)] border-2 border-[#EAB308] shadow-sm'
+                      : 'bg-[var(--bg-panel)] border-[var(--border-hairline)]'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">{plan.label}</h3>
-                      {plan.savingsTag && (
-                        <span className="text-xs font-semibold text-[#10B981]">{plan.savingsTag}</span>
-                      )}
+                    <div className="flex items-center justify-between gap-2 min-h-[24px] mb-2">
+                      <h3 className="font-display text-sm font-bold uppercase tracking-wide text-[var(--text-primary)]">
+                        {plan.label}
+                      </h3>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {plan.savingsTag && (
+                          <span className="text-[11px] font-semibold text-[#10B981]">
+                            {plan.savingsTag}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <p className="font-display text-3xl font-bold tabular-nums text-[var(--text-primary)] mb-2">
+
+                    {meta.badge && (
+                      <div className="mb-2">
+                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-[#EAB308] text-[#0F172A]">
+                          {meta.badge}
+                        </span>
+                      </div>
+                    )}
+
+                    <p className="font-display text-3xl font-bold tabular-nums text-[var(--text-primary)]">
                       ${plan.priceUsd}{' '}
-                      <span className="text-xs font-normal text-[var(--text-secondary)]">USD {plan.periodLabel}</span>
+                      <span className="text-xs font-normal text-[var(--text-secondary)]">
+                        / {plan.periodLabel.replace('per ', '')}
+                      </span>
                     </p>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-5">
+
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed mt-3 mb-5 min-h-[34px]">
                       {plan.description}
                     </p>
-                    <ul className="space-y-2 text-xs text-[var(--text-secondary)] mb-6">
-                      {[
-                        'Full multi-currency ledger',
-                        'Tax Analysis Excel (.xlsx) & CSV export',
-                        'Guided AI assistant drawer',
-                      ].map((line) => (
-                        <li key={line} className="flex items-start gap-2">
-                          <Check className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
-                          <span>{line}</span>
+
+                    <ul className="space-y-2.5 mb-6 border-t border-[var(--border-hairline)] pt-4">
+                      {meta.features.map((item) => (
+                        <li
+                          key={item.text}
+                          className="flex items-start gap-2 text-xs leading-snug"
+                        >
+                          {item.comingSoon ? (
+                            <Clock
+                              aria-hidden="true"
+                              className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0 mt-0.5"
+                            />
+                          ) : (
+                            <Check
+                              aria-hidden="true"
+                              className="w-3.5 h-3.5 text-[#10B981] shrink-0 mt-0.5"
+                            />
+                          )}
+                          <span
+                            className={
+                              item.comingSoon
+                                ? 'text-[var(--text-secondary)]'
+                                : 'text-[var(--text-primary)]'
+                            }
+                          >
+                            {item.text}
+                            {item.comingSoon && (
+                              <span className="ml-1.5 text-[11px] italic text-[var(--text-secondary)]">
+                                Coming soon
+                              </span>
+                            )}
+                            {item.note && (
+                              <span className="block text-[11px] text-[var(--text-secondary)] italic mt-0.5">
+                                {item.note}
+                              </span>
+                            )}
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -488,137 +475,176 @@ export function MarketingPage({
                   <button
                     type="button"
                     onClick={() => onSelectPlan(cadence)}
-                    className={`w-full py-2.5 px-4 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full py-2.5 px-4 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       featured
                         ? 'bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A]'
-                        : 'bg-[var(--bg-panel)] hover:border-[var(--accent-cobalt)] border border-[var(--border-hairline)] text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-surface-secondary)] hover:border-[var(--accent-cobalt)] border border-[var(--border-hairline)] text-[var(--text-primary)]'
                     }`}
                   >
-                    Choose {plan.label}
+                    {meta.ctaLabel}
                   </button>
                 </div>
               );
             })}
           </div>
+
+          {/* Plan Comparison Table */}
+          <div className="mt-10">
+            <div className="mb-4">
+              <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                Compare plans
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                All features listed on each plan are live today. Limits are enforced on the server.
+              </p>
+            </div>
+
+            <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
+              <table className="w-full min-w-[680px] text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-panel-subtle)]">
+                    <th className="py-3.5 px-4 text-xs font-semibold text-[var(--text-primary)] w-[36%]">
+                      Feature
+                    </th>
+                    {PLAN_ORDER.map((cadence) => {
+                      const plan = PLAN_PRICING[cadence];
+                      const isYearly = cadence === 'yearly';
+                      return (
+                        <th
+                          key={cadence}
+                          className={`py-3.5 px-3 text-center text-xs font-semibold ${
+                            isYearly
+                              ? 'bg-[#EAB308]/10 text-[var(--text-primary)]'
+                              : 'text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <div className="font-display font-bold">{plan.label}</div>
+                          <div className="text-[11px] font-normal text-[var(--text-secondary)] tabular-nums mt-0.5">
+                            ${plan.priceUsd} {plan.periodLabel}
+                          </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-hairline)] text-xs">
+                  {COMPARISON_ROWS.map((row) => (
+                    <tr key={row.feature} className="hover:bg-[var(--bg-panel-subtle)]/50 transition-colors">
+                      <td className="py-3 px-4 text-[var(--text-primary)] font-medium">
+                        {row.feature}
+                        {row.comingSoon && (
+                          <span className="ml-1.5 text-[11px] font-normal italic text-[var(--text-secondary)]">
+                            (Coming soon)
+                          </span>
+                        )}
+                      </td>
+                      {PLAN_ORDER.map((cadence) => {
+                        const val = row[cadence];
+                        const isYearly = cadence === 'yearly';
+                        return (
+                          <td
+                            key={cadence}
+                            className={`py-3 px-3 text-center tabular-nums ${
+                              isYearly ? 'bg-[#EAB308]/6' : ''
+                            }`}
+                          >
+                            {val === true ? (
+                              <Check
+                                aria-label="Included"
+                                className="w-4 h-4 text-[#10B981] mx-auto"
+                              />
+                            ) : val === false ? (
+                              <Minus
+                                aria-label="Not included"
+                                className="w-4 h-4 text-[var(--border-hairline)] mx-auto"
+                              />
+                            ) : (
+                              <span
+                                className={
+                                  val === 'Coming soon'
+                                    ? 'text-[11px] italic text-[var(--text-secondary)]'
+                                    : 'text-[var(--text-primary)] font-medium'
+                                }
+                              >
+                                {val}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Quiet Editorial Footer */}
-      <footer className="bg-[var(--bg-canvas)] py-9 mt-auto">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex flex-col md:flex-row justify-between gap-6 pb-6 border-b border-[var(--border-hairline)]">
-            <div className="max-w-sm">
-              <BrandMark />
-              <p className="text-xs text-[var(--text-secondary)] mt-2.5 leading-relaxed">
-                International financial intelligence and tax organization for individuals, freelancers, founders, and MSMEs.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-8 text-xs text-[var(--text-secondary)]">
-              <div className="space-y-2">
-                <p className="font-semibold text-[var(--text-primary)]">Navigation</p>
-                <a href="#home" className="block hover:text-[var(--text-primary)]">Home</a>
-                <a href="#tax-analysis" className="block hover:text-[var(--text-primary)]">Tax Analysis</a>
-                <a href="#mission-vision" className="block hover:text-[var(--text-primary)]">Mission &amp; Vision</a>
-                <button type="button" onClick={() => setDemoOpen(true)} className="inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] cursor-pointer">
-                  <PlayCircle className="w-3.5 h-3.5 text-[#EAB308]" />
-                  Demo Walkthrough
-                </button>
-                <button type="button" onClick={onOpenHelp} className="block hover:text-[var(--text-primary)] cursor-pointer">
-                  Help &amp; Guides
-                </button>
-              </div>
-              <div className="space-y-2">
-                <p className="font-semibold text-[var(--text-primary)]">Account &amp; Legal</p>
-                <button type="button" onClick={onOpenLogin} className="block hover:text-[var(--text-primary)] cursor-pointer">
-                  Member Log In
-                </button>
-                <button type="button" onClick={() => setLegalModal('privacy')} className="block hover:text-[var(--text-primary)] cursor-pointer">
-                  Privacy Notice
-                </button>
-                <button type="button" onClick={() => setLegalModal('terms')} className="block hover:text-[var(--text-primary)] cursor-pointer">
-                  Terms of Service
-                </button>
-              </div>
-            </div>
+      {/* Clean Minimal Single-Row Footer */}
+      <footer className="bg-[var(--bg-canvas)] py-6 mt-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <BrandMark />
+            <a href="#tax-analysis" className="hover:text-[var(--text-primary)]">Calculator</a>
+            <a href="#pricing" className="hover:text-[var(--text-primary)]">Pricing</a>
+            <button type="button" onClick={() => setDemoOpen(true)} className="hover:text-[var(--text-primary)] cursor-pointer">
+              Demo
+            </button>
+            <button type="button" onClick={onOpenHelp} className="hover:text-[var(--text-primary)] cursor-pointer">
+              Help
+            </button>
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenPrivacy();
+              }}
+              className="hover:text-[var(--text-primary)]"
+            >
+              Privacy
+            </a>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenTerms();
+              }}
+              className="hover:text-[var(--text-primary)]"
+            >
+              Terms
+            </a>
           </div>
 
-          <div className="pt-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[var(--text-secondary)]">
-            <p className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0" />
-              Tax outputs are illustrative estimates only unless verified by a qualified professional.
-            </p>
-            <div className="flex items-center gap-3 shrink-0">
-              <p>© {new Date().getFullYear()} Noryva. All rights reserved.</p>
-              <button
-                type="button"
-                onClick={onOpenAdminLogin}
-                title="Admin Portal Sign-In"
-                aria-label="Open Admin Portal"
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[#0F172A] hover:bg-[#EAB308] hover:border-[#EAB308] dark:hover:text-[#0F172A] transition-colors cursor-pointer shrink-0"
-              >
-                <ShieldCheck className="w-4 h-4" />
-              </button>
-            </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <p>© {new Date().getFullYear()} Noryva</p>
+            <button
+              type="button"
+              onClick={onOpenAdminLogin}
+              title="Admin Portal Sign-In"
+              aria-label="Open Admin Portal"
+              className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[#0F172A] hover:bg-[#EAB308] hover:border-[#EAB308] transition-colors cursor-pointer shrink-0"
+            >
+              <ShieldCheck className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </footer>
 
-      {/* Back to Top Button (appears after scrolling past hero fold) */}
       {showBackToTop && (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Back to top"
-          className="fixed bottom-6 left-6 z-40 inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-cobalt)] transition-colors cursor-pointer"
+          className="fixed bottom-6 left-4 sm:left-6 z-40 inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-cobalt)] transition-colors cursor-pointer"
         >
           <ArrowUp className="w-3.5 h-3.5" />
           Top
         </button>
       )}
 
-      {/* Hovering Signal Gold AI Assistant Icon (lazy-loads chat drawer on click) */}
       <FloatingAiFab onOpenLogin={onOpenLogin} onOpenHelp={onOpenHelp} />
 
-      {legalModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl max-w-lg w-full p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                {legalModal === 'privacy' ? 'Privacy Notice' : 'Terms of Service'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setLegalModal(null)}
-                className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="text-sm text-[var(--text-secondary)] space-y-3 leading-relaxed">
-              {legalModal === 'privacy' ? (
-                <p>
-                  Noryva isolates every authenticated account&apos;s financial ledger, tax assessments, and credit balance in Supabase PostgreSQL protected by Row Level Security (RLS). AI assistant questions are processed statelessly using only the summary context shown in the drawer.
-                </p>
-              ) : (
-                <p>
-                  Noryva delivers financial intelligence tools and illustrative tax estimates across supported jurisdictions. It is not an official government filing portal or legal tax advice.
-                </p>
-              )}
-            </div>
-            <div className="mt-6 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setLegalModal(null)}
-                className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#EAB308] text-[#0F172A] cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* Interactive Demo Walkthrough Video Modal */}
       {demoOpen && (
         <Suspense fallback={null}>
           <LazyDemoWalkthroughModal

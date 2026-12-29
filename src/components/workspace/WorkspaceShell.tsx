@@ -19,12 +19,18 @@ import { ThemeToggle } from '@/src/components/ThemeToggle';
 import { OverviewView } from '@/src/components/workspace/OverviewView';
 import { TransactionsView } from '@/src/components/workspace/TransactionsView';
 import { TaxCentreView } from '@/src/components/workspace/TaxCentreView';
-import { ReportsCalendarView } from '@/src/components/workspace/ReportsCalendarView';
+import { ReportsCalendarView, type PriorityTicketItem } from '@/src/components/workspace/ReportsCalendarView';
 import { SubscriptionModal } from '@/src/components/workspace/SubscriptionModal';
+import {
+  UpgradePromptModal,
+  type UpgradePromptState,
+} from '@/src/components/workspace/UpgradePromptModal';
 import { convertCurrency, formatDateShort } from '@/src/lib/currency';
 import { calculateTaxEstimate, computeAssessmentCompleteness, TAX_RULES } from '@/src/lib/taxEngine';
 import {
+  exportAnnualTaxReportPdf,
   exportDashboardPng,
+  exportQuarterlyTaxReportPdf,
   exportSummaryPdf,
   exportTransactionsCsv,
 } from '@/src/lib/exports';
@@ -43,6 +49,7 @@ import {
   saveTaxAssessmentDoc,
   seedSampleFinancialWorkspace,
   spendCreditsDoc,
+  supabase,
   toggleCalendarItemDoc,
   updateExpenseDoc,
   updateIncomeDoc,
@@ -104,10 +111,13 @@ export function WorkspaceShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
-  const [exportBusy, setExportBusy] = useState<'CSV' | 'PDF' | 'PNG' | null>(null);
+  const [exportBusy, setExportBusy] = useState<'CSV' | 'PDF' | 'PNG' | 'QUARTERLY' | 'ANNUAL' | null>(null);
+  const [supportTickets, setSupportTickets] = useState<PriorityTicketItem[]>([]);
   const [aiOpen, setAiOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [subModalOpen, setSubModalOpen] = useState(Boolean(pendingPlan));
+  const [upgradeTargetPlan, setUpgradeTargetPlan] = useState<PlanCadence | null>(pendingPlan);
+  const [upgradePrompt, setUpgradePrompt] = useState<UpgradePromptState | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const [income, setIncome] = useState<IncomeTransaction[]>([]);
@@ -186,7 +196,10 @@ export function WorkspaceShell({
   }, [profile, subscription, wallet.balance, wallet.totalSpent]);
 
   useEffect(() => {
-    if (pendingPlan) setSubModalOpen(true);
+    if (pendingPlan) {
+      setUpgradeTargetPlan(pendingPlan);
+      setSubModalOpen(true);
+    }
   }, [pendingPlan]);
 
   const isSubscribed = subscription?.status === 'active';
@@ -226,6 +239,50 @@ export function WorkspaceShell({
     });
   }, [profile.countryCode, profile.filingStatus, income, expenses]);
 
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token) {
+        headers.Authorization = `Bearer ${data.session.access_token}`;
+      }
+    } catch {
+      // Unauthenticated requests fail closed server-side
+    }
+    return headers;
+  };
+
+  const checkServerEntitlement = async (feature: string, countryCode?: string): Promise<boolean> => {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/entitlements/check', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ userId: profile.uid, feature, countryCode }),
+      });
+      if (res.ok) return true;
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.code === 'UPGRADE_REQUIRED') {
+        const reqPlan: PlanCadence =
+          data.requiredPlan === 'weekly' ||
+          data.requiredPlan === 'monthly' ||
+          data.requiredPlan === 'quarterly' ||
+          data.requiredPlan === 'yearly'
+            ? data.requiredPlan
+            : 'monthly';
+        setUpgradePrompt({
+          featureLabel: data.featureLabel || 'this feature',
+          message: data.error || 'Upgrade your plan to unlock this feature.',
+          requiredPlan: reqPlan,
+        });
+        return false;
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  };
+
   const chargeCreditsIfNeeded = async (
     feature: 'ai_assistant' | 'tax_estimate' | 'export_pdf' | 'export_png',
     reason: string
@@ -233,8 +290,11 @@ export function WorkspaceShell({
     if (isSubscribed) return true;
     const cost = CREDIT_COSTS[feature];
     if (wallet.balance < cost) {
-      setSubModalOpen(true);
-      showToast('Trial points exhausted. Choose an All-Access plan to continue.');
+      setUpgradePrompt({
+        featureLabel: reason,
+        message: 'Your 60 free trial points have been used. Choose a plan to keep using Noryva.',
+        requiredPlan: 'weekly',
+      });
       return false;
     }
     const { wallet: nextWallet, entry } = await spendCreditsDoc(profile.uid, wallet, cost, feature, reason);
@@ -259,6 +319,8 @@ export function WorkspaceShell({
   };
 
   const handleExportCsv = async () => {
+    const serverAllowed = await checkServerEntitlement('export_csv');
+    if (!serverAllowed) return;
     setExportBusy('CSV');
     try {
       const count = exportTransactionsCsv({ income, expenses });
@@ -271,6 +333,8 @@ export function WorkspaceShell({
 
   const handleExportPng = async () => {
     if (!dashboardRef.current) return;
+    const serverAllowed = await checkServerEntitlement('export_png');
+    if (!serverAllowed) return;
     const allowed = await chargeCreditsIfNeeded('export_png', 'Dashboard PNG snapshot export');
     if (!allowed) return;
     setExportBusy('PNG');
@@ -286,6 +350,8 @@ export function WorkspaceShell({
   };
 
   const handleExportPdf = async () => {
+    const serverAllowed = await checkServerEntitlement('export_pdf');
+    if (!serverAllowed) return;
     const allowed = await chargeCreditsIfNeeded('export_pdf', 'Summary PDF report export');
     if (!allowed) return;
     setExportBusy('PDF');
@@ -318,9 +384,190 @@ export function WorkspaceShell({
     }
   };
 
+  const handleExportQuarterlyReport = async (year: number, quarter: 1 | 2 | 3 | 4) => {
+    const serverAllowed = await checkServerEntitlement('quarterly_report');
+    if (!serverAllowed) return;
+    setExportBusy('QUARTERLY');
+    try {
+      const rc = profile.defaultCurrency;
+      const startMonth = (quarter - 1) * 3 + 1;
+      const endMonth = startMonth + 2;
+      const inQuarter = (dateStr: string) => {
+        const y = Number(dateStr.slice(0, 4));
+        const m = Number(dateStr.slice(5, 7));
+        return y === year && m >= startMonth && m <= endMonth;
+      };
+      const qInc = income.filter((i) => inQuarter(i.date));
+      const qExp = expenses.filter((e) => inQuarter(e.date));
+      const incomeTotal = qInc.reduce((s, i) => s + convertCurrency(i.amount, i.currency, rc), 0);
+      const expenseTotal = qExp.reduce((s, e) => s + convertCurrency(e.amount, e.currency, rc), 0);
+      const deductibleTotal = qExp
+        .filter((e) => e.deductibility === 'deductible')
+        .reduce((s, e) => s + convertCurrency(e.amount, e.currency, rc), 0);
+
+      const estAnnual = calculateTaxEstimate({
+        countryCode: profile.countryCode,
+        filingStatus: profile.filingStatus,
+        declaredIncome: convertCurrency(incomeTotal * 4, rc, activeRule.currency),
+        eligibleAdjustments: convertCurrency(deductibleTotal * 4, rc, activeRule.currency),
+        overrideRuleVersion: serverRuleMeta?.ruleVersion,
+      });
+      const estimatedTax = convertCurrency(estAnnual.estimatedTax / 4, estAnnual.currency, rc);
+      const taxableBasis = Math.max(0, incomeTotal - deductibleTotal - convertCurrency(estAnnual.standardAllowance / 4, estAnnual.currency, rc));
+
+      const catTotals = new Map<string, number>();
+      for (const x of [...qInc, ...qExp]) {
+        catTotals.set(x.category, (catTotals.get(x.category) || 0) + convertCurrency(x.amount, x.currency, rc));
+      }
+      const topCategories = Array.from(catTotals.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([label, amount]) => ({ label, amount }));
+
+      await exportQuarterlyTaxReportPdf({
+        displayName: profile.displayName,
+        countryName: activeRule.countryName,
+        ruleVersion: serverRuleMeta?.ruleVersion || activeRule.ruleVersion,
+        taxYear: year,
+        quarter,
+        currency: rc,
+        incomeTotal,
+        expenseTotal,
+        deductibleTotal,
+        taxableBasis,
+        estimatedTax,
+        effectiveRate: incomeTotal > 0 ? (estimatedTax / incomeTotal) * 100 : 0,
+        recordCount: qInc.length + qExp.length,
+        topCategories,
+        notes: activeRule.notes,
+      });
+      await recordExport('PDF', `Q${quarter} ${year} Tax Summary`, qInc.length + qExp.length);
+      showToast(`Q${quarter} ${year} tax summary PDF downloaded.`);
+    } catch {
+      showToast('Could not generate quarterly tax report.');
+    } finally {
+      setExportBusy(null);
+    }
+  };
+
+  const handleExportAnnualReport = async (year: number) => {
+    const serverAllowed = await checkServerEntitlement('annual_report');
+    if (!serverAllowed) return;
+    setExportBusy('ANNUAL');
+    try {
+      const rc = profile.defaultCurrency;
+      const inYear = (dateStr: string) => Number(dateStr.slice(0, 4)) === year;
+      const yInc = income.filter((i) => inYear(i.date));
+      const yExp = expenses.filter((e) => inYear(e.date));
+      const totalIncome = yInc.reduce((s, i) => s + convertCurrency(i.amount, i.currency, rc), 0);
+      const totalExpenses = yExp.reduce((s, e) => s + convertCurrency(e.amount, e.currency, rc), 0);
+      const deductibleTotal = yExp
+        .filter((e) => e.deductibility === 'deductible')
+        .reduce((s, e) => s + convertCurrency(e.amount, e.currency, rc), 0);
+
+      const estAnnual = calculateTaxEstimate({
+        countryCode: profile.countryCode,
+        filingStatus: profile.filingStatus,
+        declaredIncome: convertCurrency(totalIncome, rc, activeRule.currency),
+        eligibleAdjustments: convertCurrency(deductibleTotal, rc, activeRule.currency),
+        overrideRuleVersion: serverRuleMeta?.ruleVersion,
+      });
+      const estimatedTax = convertCurrency(estAnnual.estimatedTax, estAnnual.currency, rc);
+      const taxableBasis = convertCurrency(estAnnual.taxableBasis, estAnnual.currency, rc);
+
+      const quarters = ([1, 2, 3, 4] as const).map((q) => {
+        const sm = (q - 1) * 3 + 1;
+        const em = sm + 2;
+        const inQ = (d: string) => {
+          const m = Number(d.slice(5, 7));
+          return m >= sm && m <= em;
+        };
+        const qi = yInc.filter((i) => inQ(i.date)).reduce((s, i) => s + convertCurrency(i.amount, i.currency, rc), 0);
+        const qe = yExp.filter((e) => inQ(e.date)).reduce((s, e) => s + convertCurrency(e.amount, e.currency, rc), 0);
+        const qTax = totalIncome > 0 ? estimatedTax * (qi / totalIncome) : 0;
+        return {
+          quarter: `Q${q} ${year}`,
+          income: qi,
+          expenses: qe,
+          estimatedTax: qTax,
+          net: qi - qe - qTax,
+        };
+      });
+
+      const catTotals = new Map<string, number>();
+      for (const x of [...yInc, ...yExp]) {
+        catTotals.set(x.category, (catTotals.get(x.category) || 0) + convertCurrency(x.amount, x.currency, rc));
+      }
+      const topCategories = Array.from(catTotals.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([label, amount]) => ({ label, amount }));
+
+      await exportAnnualTaxReportPdf({
+        displayName: profile.displayName,
+        countryName: activeRule.countryName,
+        ruleVersion: serverRuleMeta?.ruleVersion || activeRule.ruleVersion,
+        taxYear: year,
+        currency: rc,
+        totalIncome,
+        totalExpenses,
+        deductibleTotal,
+        taxableBasis,
+        estimatedTax,
+        effectiveRate: estAnnual.effectiveRate,
+        recordCount: yInc.length + yExp.length,
+        quarters,
+        topCategories,
+        notes: activeRule.notes,
+      });
+      await recordExport('PDF', `${year} Annual Tax Report`, yInc.length + yExp.length);
+      showToast(`${year} annual tax report PDF downloaded.`);
+    } catch {
+      showToast('Could not generate annual tax report.');
+    } finally {
+      setExportBusy(null);
+    }
+  };
+
+  const handleSubmitSupportTicket = async (payload: {
+    subject: string;
+    category: 'Tax Calculation' | 'Reports & Exports' | 'Billing & Plan' | 'Account & Security' | 'General';
+    message: string;
+  }): Promise<boolean> => {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/support/tickets', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        userId: profile.uid,
+        email: profile.email,
+        ...payload,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 403 && data.code === 'UPGRADE_REQUIRED') {
+        setUpgradePrompt({
+          featureLabel: data.featureLabel || 'Priority support',
+          message: data.error || 'Priority support is included on the Yearly plan.',
+          requiredPlan: 'yearly',
+        });
+        return false;
+      }
+      throw new Error(data.error || 'Could not submit priority support request.');
+    }
+    if (data.ticket) {
+      setSupportTickets((prev) => [data.ticket as PriorityTicketItem, ...prev]);
+      showToast(`Priority ticket ${data.ticket.id} created (under 4h SLA).`);
+    }
+    return true;
+  };
+
   const handleUpdateProfile = async (
     patch: Partial<Pick<UserProfile, 'countryCode' | 'defaultCurrency' | 'filingStatus'>>
   ) => {
+    if (patch.countryCode && patch.countryCode !== profile.countryCode && patch.countryCode !== 'NG') {
+      const allowed = await checkServerEntitlement(`country:${patch.countryCode}`, patch.countryCode);
+      if (!allowed) return;
+    }
     await updateUserProfile(profile.uid, patch);
     onProfileChange({ ...profile, ...patch });
   };
@@ -355,8 +602,15 @@ export function WorkspaceShell({
   };
 
   const handleSendAiQuestion = async (question: string) => {
-    const allowed = await chargeCreditsIfNeeded('ai_assistant', 'Guided AI assistant query');
-    if (!allowed) return;
+    if (!isSubscribed && wallet.balance < CREDIT_COSTS.ai_assistant) {
+      setAiOpen(false);
+      setUpgradePrompt({
+        featureLabel: 'AI assistant questions',
+        message: 'Your 60 free trial points have been used. Choose a plan to keep asking questions.',
+        requiredPlan: 'weekly',
+      });
+      return;
+    }
 
     const rc = profile.defaultCurrency;
     const totalIncome = income.reduce((s, i) => s + convertCurrency(i.amount, i.currency, rc), 0);
@@ -378,12 +632,10 @@ export function WorkspaceShell({
         .join(', ');
     };
 
-    const userMsg = await saveAiMessageDoc(profile.uid, { role: 'user', content: question });
-    setAiMessages((prev) => [...prev, userMsg]);
-
+    const headers = await getAuthHeaders();
     const res = await fetch('/api/ai/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         userId: profile.uid,
         question,
@@ -414,9 +666,43 @@ export function WorkspaceShell({
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 429 && data.code === 'QUOTA_EXCEEDED') {
+        const reqPlan: PlanCadence =
+          data.requiredPlan === 'weekly' ||
+          data.requiredPlan === 'monthly' ||
+          data.requiredPlan === 'quarterly' ||
+          data.requiredPlan === 'yearly'
+            ? data.requiredPlan
+            : 'monthly';
+        setAiOpen(false);
+        setUpgradePrompt({
+          featureLabel: 'AI assistant questions',
+          message: data.error || 'You reached your AI question limit for this period.',
+          requiredPlan: reqPlan,
+          quotaInfo: {
+            used: Number(data.aiUsed) || 0,
+            limit: Number(data.aiLimit) || 0,
+            periodLabel: String(data.aiPeriodLabel || ''),
+          },
+        });
+        return;
+      }
       throw new Error(data.error || 'Assistant request failed.');
     }
 
+    if (!isSubscribed) {
+      const { wallet: nextWallet, entry } = await spendCreditsDoc(
+        profile.uid,
+        wallet,
+        CREDIT_COSTS.ai_assistant,
+        'ai_assistant',
+        'Guided AI assistant query'
+      );
+      onWalletChange(nextWallet);
+      setCreditLedger((prev) => [entry, ...prev]);
+    }
+
+    const userMsg = await saveAiMessageDoc(profile.uid, { role: 'user', content: question });
     const assistantMsg = await saveAiMessageDoc(profile.uid, {
       role: 'assistant',
       content: data.reply,
@@ -424,7 +710,7 @@ export function WorkspaceShell({
       ruleVersion: data.ruleVersion,
       creditCharged: isSubscribed ? 0 : CREDIT_COSTS.ai_assistant,
     });
-    setAiMessages((prev) => [...prev, assistantMsg]);
+    setAiMessages((prev) => [...prev, userMsg, assistantMsg]);
   };
 
   const handleActivatePlan = async (cadence: PlanCadence) => {
@@ -663,7 +949,7 @@ export function WorkspaceShell({
                   expenses={expenses}
                   taxEstimate={taxEstimate}
                   completeness={completeness}
-                  exportBusy={exportBusy}
+                  exportBusy={exportBusy === 'CSV' || exportBusy === 'PDF' || exportBusy === 'PNG' ? exportBusy : null}
                   onExportCsv={handleExportCsv}
                   onExportPdf={handleExportPdf}
                   onExportPng={handleExportPng}
@@ -740,9 +1026,13 @@ export function WorkspaceShell({
                   calendarItems={calendarItems}
                   exportEvents={exportEvents}
                   exportBusy={exportBusy}
+                  supportTickets={supportTickets}
                   onExportCsv={handleExportCsv}
                   onExportPdf={handleExportPdf}
                   onExportPng={handleExportPng}
+                  onExportQuarterlyReport={handleExportQuarterlyReport}
+                  onExportAnnualReport={handleExportAnnualReport}
+                  onSubmitSupportTicket={handleSubmitSupportTicket}
                   onAddCalendarItem={async (payload) => {
                     const created = await addCalendarItemDoc(profile.uid, payload);
                     setCalendarItems((prev) => [...prev, created].sort((a, b) => a.dueDate.localeCompare(b.dueDate)));
@@ -807,13 +1097,25 @@ export function WorkspaceShell({
         open={subModalOpen}
         onClose={() => {
           setSubModalOpen(false);
+          setUpgradeTargetPlan(null);
           onClearPendingPlan();
         }}
         wallet={wallet}
         creditLedger={creditLedger}
         subscription={subscription}
-        initialPlan={pendingPlan}
+        initialPlan={upgradeTargetPlan || pendingPlan}
         onActivatePlan={handleActivatePlan}
+      />
+
+      {/* Upgrade Prompt Modal (triggered by server-enforced limits & quotas) */}
+      <UpgradePromptModal
+        prompt={upgradePrompt}
+        onClose={() => setUpgradePrompt(null)}
+        onUpgrade={(plan) => {
+          setUpgradePrompt(null);
+          setUpgradeTargetPlan(plan);
+          setSubModalOpen(true);
+        }}
       />
 
       {/* Toast Notification */}

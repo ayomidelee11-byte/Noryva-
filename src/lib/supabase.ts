@@ -89,13 +89,56 @@ export async function fetchTaxRulesFromSupabase(): Promise<TaxRuleMetadata[]> {
 /* Auth                                                                       */
 /* -------------------------------------------------------------------------- */
 
+export function isInsideIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+export class UnconfirmedEmailError extends Error {
+  email: string;
+  constructor(email: string, message: string) {
+    super(message);
+    this.name = 'UnconfirmedEmailError';
+    this.email = email;
+  }
+}
+
 export async function signInWithEmail(email: string, password: string): Promise<User> {
+  const cleanEmail = email.trim();
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
+    email: cleanEmail,
     password,
   });
-  assertSupabaseError(error, 'signInWithEmail');
+
+  if (error) {
+    const lower = error.message.toLowerCase();
+    if (lower.includes('email not confirmed') || lower.includes('confirm your email')) {
+      throw new UnconfirmedEmailError(
+        cleanEmail,
+        'Your email is not confirmed yet. Enter the confirmation code sent to your inbox to activate your account.'
+      );
+    }
+    if (lower.includes('invalid login credentials')) {
+      throw new Error('Incorrect email or password. Please try again.');
+    }
+    throw new Error(error.message);
+  }
+
   if (!data.user) throw new Error('No user session returned.');
+
+  // Extra safety gate: block unconfirmed accounts even if an edge config returns a session
+  if (!data.user.email_confirmed_at) {
+    await supabase.auth.signOut();
+    throw new UnconfirmedEmailError(
+      cleanEmail,
+      'Your email is not confirmed yet. Enter the confirmation code sent to your inbox to activate your account.'
+    );
+  }
+
   return data.user;
 }
 
@@ -109,13 +152,14 @@ export async function signUpWithEmail(
     userType: UserType;
   }
 ): Promise<{ user: User | null; needsEmailConfirmation: boolean }> {
+  const cleanEmail = email.trim();
   const { data, error } = await supabase.auth.signUp({
-    email: email.trim(),
+    email: cleanEmail,
     password,
     options: {
-      emailRedirectTo: `${window.location.origin}/workspace`,
+      emailRedirectTo: `${window.location.origin}/login?confirmed=1`,
       data: {
-        full_name: prefs.displayName?.trim() || email.trim().split('@')[0],
+        full_name: prefs.displayName?.trim() || cleanEmail.split('@')[0],
         country_code: prefs.countryCode,
         default_currency: prefs.defaultCurrency,
         user_type: prefs.userType,
@@ -123,10 +167,66 @@ export async function signUpWithEmail(
     },
   });
   assertSupabaseError(error, 'signUpWithEmail');
+
+  const needsEmailConfirmation = Boolean(
+    data.user && (!data.session || !data.user.email_confirmed_at)
+  );
+
+  // If Supabase ever auto-issued a session without email confirmation, clear it immediately
+  if (data.session && data.user && !data.user.email_confirmed_at) {
+    await supabase.auth.signOut();
+  }
+
   return {
     user: data.user,
-    needsEmailConfirmation: Boolean(data.user && !data.session),
+    needsEmailConfirmation,
   };
+}
+
+export async function verifyEmailOtpCode(email: string, code: string): Promise<void> {
+  const cleanEmail = email.trim();
+  const cleanToken = code.replace(/\s+/g, '').trim();
+  if (!cleanToken || !/^\d{6,8}$/.test(cleanToken)) {
+    throw new Error('Please enter the 6- to 8-digit confirmation code from your email.');
+  }
+
+  const { error } = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanToken,
+    type: 'signup',
+  });
+
+  if (error) {
+    const lower = error.message.toLowerCase();
+    if (lower.includes('expired')) {
+      throw new Error('This confirmation code has expired. Click "Resend code" to receive a new one.');
+    }
+    if (lower.includes('invalid') || lower.includes('token') || lower.includes('otp')) {
+      throw new Error('Wrong confirmation code. Double-check the digits in your email or click "Resend code".');
+    }
+    throw new Error(error.message);
+  }
+
+  // Always sign out right after confirmation so the user explicitly logs in on /login
+  await supabase.auth.signOut();
+}
+
+export async function resendEmailOtpCode(email: string): Promise<void> {
+  const cleanEmail = email.trim();
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: cleanEmail,
+    options: {
+      emailRedirectTo: `${window.location.origin}/login?confirmed=1`,
+    },
+  });
+  if (error) {
+    const lower = error.message.toLowerCase();
+    if (lower.includes('rate') || lower.includes('seconds') || lower.includes('wait')) {
+      throw new Error('Please wait a moment before requesting another confirmation code.');
+    }
+    throw new Error(error.message);
+  }
 }
 
 export async function isGoogleAuthEnabled(): Promise<boolean | null> {
@@ -143,7 +243,10 @@ export async function isGoogleAuthEnabled(): Promise<boolean | null> {
   }
 }
 
-export async function signInWithGoogle(): Promise<void> {
+export async function signInWithGoogle(): Promise<{
+  openedInNewTab: boolean;
+  authUrl: string | null;
+}> {
   const googleEnabled = await isGoogleAuthEnabled();
   if (googleEnabled === false) {
     throw new Error(
@@ -151,14 +254,34 @@ export async function signInWithGoogle(): Promise<void> {
     );
   }
 
+  const redirectTo = `${window.location.origin}/workspace`;
+
+  if (isInsideIframe()) {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    assertSupabaseError(error, 'signInWithGoogle');
+    const url = data?.url || null;
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    return { openedInNewTab: true, authUrl: url };
+  }
+
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: `${window.location.origin}/workspace`,
+      redirectTo,
       queryParams: { prompt: 'select_account' },
     },
   });
   assertSupabaseError(error, 'signInWithGoogle');
+  return { openedInNewTab: false, authUrl: null };
 }
 
 export async function logOutUser(): Promise<void> {

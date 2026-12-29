@@ -2,6 +2,7 @@
   "defaultCountry": "NG",
   "indicativeNgnRates": {
     "NGN": 1,
+    "GHS": 100,
     "USD": 1520,
     "CAD": 1110,
     "CNY": 210,
@@ -681,6 +682,48 @@
           "deduction": 0,
           "taxRate": 15
         }
+      ]
+    },
+    {
+      "code": "GH",
+      "isoCode": "GH",
+      "isPrimary": false,
+      "countryName": "Ghana",
+      "currency": "GHS",
+      "symbol": "₵",
+      "locale": "en-GH",
+      "decimals": 2,
+      "roundingMode": "two_decimals",
+      "taxYear": 2026,
+      "ruleVersion": "GH-GRA-2026.1",
+      "effectiveDate": "2026-01-01",
+      "actTitle": "Ghana Income Tax Act (GRA PAYE Annual Schedule)",
+      "authorityName": "Ghana Revenue Authority (GRA)",
+      "authorityDisclaimer": "Estimate only; verify against GRA schedules before filing. Reflects illustrative annual PAYE bands (first ₵5,880 at 0% through 35%) and optional 5.5% SSNIT Tier 1 employee contribution.",
+      "excelHeaders": {
+        "stream": "Income Source / PAYE Line",
+        "income": "Gross Annual Income",
+        "deduction": "SSNIT / Eligible Reliefs",
+        "taxable": "Chargeable Income",
+        "rate": "Effective / Band Rate (%)",
+        "tax": "GRA PAYE Tax Payable",
+        "net": "Net Take-Home"
+      },
+      "zeroRateThreshold": 5880,
+      "pensionDefaultRate": 0.055,
+      "brackets": [
+        { "min": 0, "max": 5880, "rate": 0, "label": "First ₵5,880 (0%)" },
+        { "min": 5880, "max": 7200, "rate": 0.05, "label": "Next ₵1,320 (5%)" },
+        { "min": 7200, "max": 8760, "rate": 0.1, "label": "Next ₵1,560 (10%)" },
+        { "min": 8760, "max": 46760, "rate": 0.175, "label": "Next ₵38,000 (17.5%)" },
+        { "min": 46760, "max": 238760, "rate": 0.25, "label": "Next ₵192,000 (25%)" },
+        { "min": 238760, "max": 605000, "rate": 0.3, "label": "Next ₵366,240 (30%)" },
+        { "min": 605000, "max": null, "rate": 0.35, "label": "Above ₵605,000 (35%)" }
+      ],
+      "sampleRows": [
+        { "id": "gh1", "label": "Monthly Salary / Annualized", "income": 120000, "deduction": 6600, "taxRate": 17.5 },
+        { "id": "gh2", "label": "Consulting & Freelance Income", "income": 48000, "deduction": 3500, "taxRate": 25 },
+        { "id": "gh3", "label": "Bonus & Commissions", "income": 18000, "deduction": 0, "taxRate": 25 }
       ]
     }
   ]

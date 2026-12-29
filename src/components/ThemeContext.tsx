@@ -15,19 +15,12 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 function readInitialTheme(): ThemeMode {
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.getAttribute('data-theme');
-    if (attr === 'dark' || attr === 'light') return attr;
-  }
   if (typeof window !== 'undefined') {
     try {
       const saved = window.localStorage.getItem('noryva-theme');
       if (saved === 'dark' || saved === 'light') return saved;
     } catch {
       // ignore storage errors
-    }
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
     }
   }
   return 'light';
@@ -53,19 +46,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     applyTheme(theme);
-    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    if (!media) return;
-    const onChange = (e: MediaQueryListEvent) => {
-      try {
-        const saved = window.localStorage.getItem('noryva-theme');
-        if (saved === 'dark' || saved === 'light') return;
-      } catch {
-        // ignore
-      }
-      applyTheme(e.matches ? 'dark' : 'light');
-    };
-    media.addEventListener?.('change', onChange);
-    return () => media.removeEventListener?.('change', onChange);
   }, []);
 
   const toggleTheme = () => {

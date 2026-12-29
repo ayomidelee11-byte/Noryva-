@@ -110,7 +110,7 @@ function OverviewScene({ progress }: { progress: number }) {
           </div>
           <div className="flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-md bg-white border border-[#E2E8F0] text-[#0F172A]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-            2026 Tax Year
+            {new Date().getFullYear()} Tax Year
           </div>
         </div>
 
@@ -220,13 +220,13 @@ function TaxScene({ progress }: { progress: number }) {
 
   const rows = showUk
     ? [
-        { item: 'Gross Annual Income', rule: 'HMRC 2026/27', value: '£62,000' },
+        { item: 'Gross Annual Income', rule: `HMRC ${new Date().getFullYear()}/${String(new Date().getFullYear() + 1).slice(-2)}`, value: '£62,000' },
         { item: 'Personal Allowance', rule: '0% band', value: '£12,570' },
         { item: 'Pension Contribution', rule: 'Relief', value: '£4,000' },
         { item: 'Estimated Income Tax', rule: '20% / 40% progressive', value: '£12,420', highlight: true },
       ]
     : [
-        { item: 'Gross Annual Income', rule: 'NTA 2025 · 2026', value: formatNgn(gross) },
+        { item: 'Gross Annual Income', rule: `NTA 2025 · ${new Date().getFullYear()}`, value: formatNgn(gross) },
         { item: 'Pension / NHF / NHIS', rule: 'Statutory Relief', value: formatNgn(pension) },
         { item: 'Rent Relief (20% cap)', rule: 'Max ₦500,000', value: formatNgn(rentRelief) },
         { item: 'Estimated Annual PAYE', rule: '0%–25% progressive', value: formatNgn(estTax), highlight: true },
@@ -241,7 +241,7 @@ function TaxScene({ progress }: { progress: number }) {
             Excel-Style Tax Analysis Grid
           </p>
           <h3 className="font-display text-base font-bold text-[#0F172A]">
-            {showUk ? 'United Kingdom (GBP £) · 2026' : 'Nigeria (NGN ₦) · NTA 2025 Rules'}
+            {showUk ? `United Kingdom (GBP £) · ${new Date().getFullYear()}` : 'Nigeria (NGN ₦) · NTA 2025 Rules'}
           </h3>
         </div>
 
@@ -288,7 +288,7 @@ function TaxScene({ progress }: { progress: number }) {
         </div>
         <div className="bg-[#101E32] text-white px-3.5 py-2.5 flex items-center justify-between text-[11px]">
           <span className="text-[#CBD5E1]">
-            {showUk ? 'Illustrative estimate · UK-HMRC-2026.1' : 'Zero-rate band: ₦0 – ₦800,000 · NG-NTA2025-2026.1'}
+            {showUk ? `Illustrative estimate · UK-HMRC-${new Date().getFullYear()}.1` : `Zero-rate band: ₦0 – ₦800,000 · NG-NTA2025-${new Date().getFullYear()}.1`}
           </span>
           <span className="font-semibold text-[#EAB308] tabular-nums">
             {showUk ? 'Effective: 20.0%' : `Effective: ${((estTax / gross) * 100).toFixed(2)}%`}
@@ -347,10 +347,10 @@ function ExportsScene({ progress }: { progress: number }) {
           <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
             <div>
               <p className="font-display text-sm font-bold text-[#0F172A]">
-                Noryva_Tax_Summary_NG_2026.{activeFmt}
+                Noryva_Tax_Summary_NG_{new Date().getFullYear()}.{activeFmt}
               </p>
               <p className="text-[11px] text-[#64748B] mt-0.5">
-                Jurisdiction: Nigeria (NG) · Currency: NGN (₦) · Tax Year: 2026
+                Jurisdiction: Nigeria (NG) · Currency: NGN (₦) · Tax Year: {new Date().getFullYear()}
               </p>
             </div>
             <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#10B981]">
@@ -381,7 +381,7 @@ function ExportsScene({ progress }: { progress: number }) {
 
         <div className="pt-3 border-t border-[#E2E8F0] flex items-center gap-2 text-[10px] text-[#64748B]">
           <ShieldCheck className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
-          <span>Automatically includes non-advisory estimate disclaimer and rule version NG-NTA2025-2026.1.</span>
+          <span>Automatically includes non-advisory estimate disclaimer and active rule version.</span>
         </div>
       </div>
     </div>
@@ -459,11 +459,12 @@ function SubscriptionScene({ progress }: { progress: number }) {
 /* 05. Guided AI Assistant                                                    */
 /* -------------------------------------------------------------------------- */
 function AssistantScene({ progress }: { progress: number }) {
-  const question = 'Summarize my 2026 Nigeria tax reliefs and net pay.';
+  const yr = new Date().getFullYear();
+  const question = `Summarize my ${yr} Nigeria tax reliefs and net pay.`;
   const typedLen = Math.round(question.length * clamp((progress - 0.08) / 0.34));
   const showAnswer = progress >= 0.48;
   const answer =
-    'Based on your 12 recorded entries under NG-NTA2025-2026.1: gross income is ₦12,000,000. After ₦960,000 pension relief and the ₦500,000 capped rent relief, your illustrative PAYE estimate is ₦1,687,200 (14.06% effective rate), leaving ₦10,312,800 net.';
+    `Based on your 12 recorded entries under NG-NTA2025-${yr}.1: gross income is ₦12,000,000. After ₦960,000 pension relief and the ₦500,000 capped rent relief, your illustrative PAYE estimate is ₦1,687,200 (14.06% effective rate), leaving ₦10,312,800 net.`;
   const shownAnswer = showAnswer ? answer.slice(0, Math.round(answer.length * clamp((progress - 0.48) / 0.36))) : '';
 
   return (
@@ -472,7 +473,7 @@ function AssistantScene({ progress }: { progress: number }) {
       <div className="flex-1 p-5 hidden sm:flex flex-col justify-between opacity-55">
         <div>
           <p className="text-[10px] uppercase tracking-wider text-[#64748B] font-semibold">Active Workspace</p>
-          <p className="font-display text-lg font-bold mt-1">₦12,000,000 Gross · NG 2026</p>
+          <p className="font-display text-lg font-bold mt-1">₦12,000,000 Gross · NG {yr}</p>
         </div>
         <div className="space-y-2">
           {[72, 48, 86, 62].map((w, i) => (
@@ -493,7 +494,7 @@ function AssistantScene({ progress }: { progress: number }) {
               </div>
               <div>
                 <p className="text-xs font-bold text-[#0F172A]">Noryva Guided Assistant</p>
-                <p className="text-[10px] text-[#64748B]">Grounded · NG-NTA2025-2026.1</p>
+                <p className="text-[10px] text-[#64748B]">Grounded · NG-NTA2025-{yr}.1</p>
               </div>
             </div>
             <Sparkles className="w-4 h-4 text-[#EAB308]" />
@@ -536,7 +537,7 @@ function AssistantScene({ progress }: { progress: number }) {
 function RecapScene({ progress }: { progress: number }) {
   const items = [
     'Live multi-currency dashboard & sparkline KPIs',
-    'Nigeria 2026 NTA 2025 + UK, CA, CN & US tax modeling',
+    'Nigeria NTA 2025 + UK, CA, CN & US multi-year modeling',
     'One-click .xlsx, .csv, .pdf & .png document exports',
     'Flexible plans & grounded AI financial assistant',
   ];
