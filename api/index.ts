@@ -337,6 +337,120 @@ const supportTickets: SupportTicketRecord[] = [];
 const VALID_PAID_PLANS = new Set<PaidPlanCadence>(['weekly', 'monthly', 'quarterly', 'yearly']);
 const aiUsageCounters = new Map<string, number>();
 
+// Canonical server-side pricing for Paystack checkout (amount in USD cents; never trusts client values)
+const SERVER_PLAN_PRICING: Record<
+  PaidPlanCadence,
+  { label: string; priceUsd: number; amountSubunit: number; currency: 'USD'; days: number }
+> = {
+  weekly: { label: 'Weekly', priceUsd: 9, amountSubunit: 900, currency: 'USD', days: 7 },
+  monthly: { label: 'Monthly', priceUsd: 24, amountSubunit: 2400, currency: 'USD', days: 30 },
+  quarterly: { label: 'Quarterly', priceUsd: 59, amountSubunit: 5900, currency: 'USD', days: 90 },
+  yearly: { label: 'Yearly', priceUsd: 199, amountSubunit: 19900, currency: 'USD', days: 365 },
+};
+
+interface PendingPaystackTx {
+  reference: string;
+  userId: string;
+  email: string;
+  planCadence: PaidPlanCadence;
+  expectedAmount: number;
+  expectedCurrency: 'USD';
+  status: 'pending' | 'verified' | 'failed';
+  createdAt: string;
+  verifiedAt?: string;
+}
+
+const paystackTxStore = new Map<string, PendingPaystackTx>();
+const processedPaystackRefs = new Set<string>();
+
+function getPaystackSecretKey(): string {
+  return process.env.PAYSTACK_SECRET_KEY?.trim() || '';
+}
+
+function getPaystackWebhookSecret(): string {
+  return process.env.PAYSTACK_WEBHOOK_SECRET?.trim() || getPaystackSecretKey();
+}
+
+function getPaystackMode(): 'test' | 'live' | 'unconfigured' {
+  const key = getPaystackSecretKey();
+  if (!key) return 'unconfigured';
+  return key.startsWith('sk_live_') ? 'live' : 'test';
+}
+
+function isSubscriptionRowActive(subRow: { status?: unknown; renewal_date?: unknown } | null): boolean {
+  if (!subRow || subRow.status !== 'active') return false;
+  if (!subRow.renewal_date) return false;
+  const renewalMs = Date.parse(String(subRow.renewal_date));
+  return Number.isFinite(renewalMs) && renewalMs > Date.now();
+}
+
+function resolveSafeCallbackOrigin(req: Request): string {
+  const candidates = [
+    typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '',
+    process.env.APP_URL?.trim() || '',
+    'https://noryvawebsite.vercel.app',
+  ];
+  for (const raw of candidates) {
+    if (!raw || raw === 'MY_APP_URL') continue;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+      const host = parsed.hostname.toLowerCase();
+      const isAllowed =
+        host === 'noryvawebsite.vercel.app' ||
+        host.endsWith('.vercel.app') ||
+        host.endsWith('.run.app') ||
+        host === 'localhost' ||
+        host === '127.0.0.1';
+      if (isAllowed) {
+        return parsed.origin;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return 'https://noryvawebsite.vercel.app';
+}
+
+async function fetchAuthenticatedSupabaseUser(
+  req: Request
+): Promise<{ userId: string; email: string } | null> {
+  const authHeader = req.headers.authorization;
+  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!bearer) return null;
+
+  const sbAdmin = getSupabaseAdmin();
+  if (sbAdmin) {
+    try {
+      const { data, error } = await sbAdmin.auth.getUser(bearer);
+      if (!error && data?.user?.id && data.user.email) {
+        return { userId: data.user.id, email: data.user.email };
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  // Fallback token verification via Supabase public URL + anon key if service role isn't configured locally
+  const rawUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY?.trim() || '';
+  const url = normalizeSupabaseUrl(rawUrl);
+  if (url && anonKey) {
+    try {
+      const userClient = createClient(url, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await userClient.auth.getUser(bearer);
+      if (!error && data?.user?.id && data.user.email) {
+        return { userId: data.user.id, email: data.user.email };
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 function getNextPlanTier(plan: ServerPlanTier): PaidPlanCadence {
   if (plan === 'trial' || plan === 'weekly') return 'monthly';
   if (plan === 'monthly') return 'quarterly';
@@ -404,18 +518,15 @@ async function resolveCallerPlan(req: Request): Promise<{
         if (
           !subErr &&
           subRow &&
-          subRow.status === 'active' &&
+          isSubscriptionRowActive(subRow) &&
           typeof subRow.plan_cadence === 'string' &&
           VALID_PAID_PLANS.has(subRow.plan_cadence as PaidPlanCadence)
         ) {
-          const renewalMs = subRow.renewal_date ? Date.parse(String(subRow.renewal_date)) : Infinity;
-          if (!Number.isFinite(renewalMs) || renewalMs > Date.now()) {
-            return {
-              subjectKey: uid,
-              verifiedUserId: uid,
-              plan: subRow.plan_cadence as PaidPlanCadence,
-            };
-          }
+          return {
+            subjectKey: uid,
+            verifiedUserId: uid,
+            plan: subRow.plan_cadence as PaidPlanCadence,
+          };
         }
         return { subjectKey: uid, verifiedUserId: uid, plan: 'trial' };
       }
@@ -698,7 +809,7 @@ async function fetchAdminUsers(): Promise<AuditUserRecord[]> {
     const [profRes, walletRes, subRes] = await Promise.all([
       sb.from('profiles').select('id,email,display_name,country_code,default_currency,updated_at').order('updated_at', { ascending: false }).limit(200),
       sb.from('credit_wallets').select('user_id,balance,total_spent'),
-      sb.from('subscriptions').select('user_id,status,plan_cadence'),
+      sb.from('subscriptions').select('user_id,status,plan_cadence,renewal_date'),
     ]);
     if (!profRes.error && profRes.data) {
       const wallets = new Map<string, { balance: number; total_spent: number }>();
@@ -708,11 +819,12 @@ async function fetchAdminUsers(): Promise<AuditUserRecord[]> {
           total_spent: Number(w.total_spent) || 0,
         });
       }
-      const subs = new Map<string, { status: string; plan_cadence: string | null }>();
+      const subs = new Map<string, { status: string; plan_cadence: string | null; renewal_date: string | null }>();
       for (const s of subRes.data || []) {
         subs.set(String(s.user_id), {
           status: String(s.status || 'trial'),
           plan_cadence: s.plan_cadence ? String(s.plan_cadence) : null,
+          renewal_date: s.renewal_date ? String(s.renewal_date) : null,
         });
       }
       const validCadences = new Set(['weekly', 'monthly', 'quarterly', 'yearly']);
@@ -720,7 +832,9 @@ async function fetchAdminUsers(): Promise<AuditUserRecord[]> {
         const uid = String(p.id);
         const w = wallets.get(uid);
         const s = subs.get(uid);
-        const isActive = s?.status === 'active' && Boolean(s.plan_cadence && validCadences.has(s.plan_cadence));
+        const isActive =
+          Boolean(s && isSubscriptionRowActive(s)) &&
+          Boolean(s?.plan_cadence && validCadences.has(s.plan_cadence));
         return {
           userId: uid,
           email: String(p.email || ''),
@@ -743,7 +857,17 @@ async function fetchAdminUsers(): Promise<AuditUserRecord[]> {
 export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        const url = req.url || '';
+        if (url.startsWith('/api/paystack/webhook')) {
+          (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+        }
+      },
+    })
+  );
 
   // Noindex header for admin routes
   app.use((req, res, next) => {
@@ -798,6 +922,466 @@ export function createApiApp(): express.Express {
       return;
     }
     res.json({ allowed: true, plan });
+  });
+
+  // Public Paystack mode/configuration status (never exposes keys)
+  app.get('/api/paystack/config', (_req, res) => {
+    const mode = getPaystackMode();
+    res.json({
+      configured: mode !== 'unconfigured',
+      mode,
+      currency: 'USD',
+      autoRenew: false,
+    });
+  });
+
+  // Server-authoritative Paystack checkout initialization (requires authenticated Supabase user)
+  app.post('/api/paystack/initialize', async (req, res) => {
+    const secretKey = getPaystackSecretKey();
+    if (!secretKey) {
+      res.status(503).json({
+        error: 'Paystack checkout is not configured yet. Please set PAYSTACK_SECRET_KEY in your server environment variables.',
+        code: 'PAYSTACK_NOT_CONFIGURED',
+      });
+      return;
+    }
+
+    const caller = await fetchAuthenticatedSupabaseUser(req);
+    if (!caller) {
+      res.status(401).json({
+        error: 'Please log in before continuing to checkout.',
+        code: 'AUTH_REQUIRED',
+      });
+      return;
+    }
+
+    const rawCadence = cleanText(req.body?.planCadence, 24).toLowerCase() as PaidPlanCadence;
+    if (!VALID_PAID_PLANS.has(rawCadence)) {
+      res.status(400).json({ error: 'Please select a valid plan: weekly, monthly, quarterly, or yearly.' });
+      return;
+    }
+
+    const plan = SERVER_PLAN_PRICING[rawCadence];
+    const reference = `nry_${rawCadence}_${crypto.randomBytes(10).toString('hex')}`;
+    const callbackOrigin = resolveSafeCallbackOrigin(req);
+    const callbackUrl = `${callbackOrigin}/workspace?payment=verify&reference=${encodeURIComponent(reference)}`;
+
+    try {
+      const psRes = await fetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: caller.email,
+          amount: plan.amountSubunit,
+          currency: plan.currency,
+          reference,
+          callback_url: callbackUrl,
+          metadata: {
+            user_id: caller.userId,
+            plan_cadence: rawCadence,
+            expected_amount: plan.amountSubunit,
+            expected_currency: plan.currency,
+            auto_renew: false,
+            app: 'noryva',
+          },
+        }),
+      });
+
+      const psJson = (await psRes.json().catch(() => ({}))) as {
+        status?: boolean;
+        message?: string;
+        data?: { authorization_url?: string; access_code?: string; reference?: string };
+      };
+
+      if (!psRes.ok || !psJson.status || !psJson.data?.authorization_url) {
+        const msg = cleanText(psJson.message, 200) || 'Unable to start Paystack checkout.';
+        res.status(502).json({ error: msg });
+        return;
+      }
+
+      const txRecord: PendingPaystackTx = {
+        reference,
+        userId: caller.userId,
+        email: caller.email,
+        planCadence: rawCadence,
+        expectedAmount: plan.amountSubunit,
+        expectedCurrency: plan.currency,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+      paystackTxStore.set(reference, txRecord);
+
+      // Persist pending attempt in Supabase when paystack_transactions table exists
+      const sb = getSupabaseAdmin();
+      if (sb) {
+        sb.from('paystack_transactions')
+          .insert({
+            reference,
+            user_id: caller.userId,
+            email: caller.email,
+            plan_cadence: rawCadence,
+            expected_amount: plan.amountSubunit,
+            currency: plan.currency,
+            status: 'pending',
+          })
+          .then(
+            () => undefined,
+            () => undefined
+          );
+      }
+
+      res.json({
+        authorizationUrl: psJson.data.authorization_url,
+        reference,
+        planCadence: rawCadence,
+        amountUsd: plan.priceUsd,
+        currency: plan.currency,
+        mode: getPaystackMode(),
+        autoRenew: false,
+      });
+    } catch {
+      res.status(502).json({ error: 'Unable to reach Paystack right now. Please try again shortly.' });
+    }
+  });
+
+  // Read-only Paystack payment status check (NEVER activates a plan; only webhooks activate plans)
+  app.get('/api/paystack/status', async (req, res) => {
+    const caller = await fetchAuthenticatedSupabaseUser(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    const reference = cleanText(req.query.reference, 120);
+    const sb = getSupabaseAdmin();
+    let subscription: {
+      userId: string;
+      planCadence: PaidPlanCadence;
+      status: 'active' | 'cancelled' | 'expired';
+      amount: number;
+      currency: string;
+      startedAt: string;
+      renewalDate: string;
+      updatedAt: string;
+    } | null = null;
+
+    if (sb) {
+      const { data: subRow } = await sb
+        .from('subscriptions')
+        .select('*')
+        .eq('user_id', caller.userId)
+        .maybeSingle();
+      if (subRow && VALID_PAID_PLANS.has(subRow.plan_cadence as PaidPlanCadence)) {
+        const active = isSubscriptionRowActive(subRow);
+        subscription = {
+          userId: String(subRow.user_id),
+          planCadence: subRow.plan_cadence as PaidPlanCadence,
+          status: subRow.status === 'active' ? (active ? 'active' : 'expired') : 'cancelled',
+          amount: Number(subRow.amount) || 0,
+          currency: String(subRow.currency || 'USD'),
+          startedAt: String(subRow.started_at || ''),
+          renewalDate: String(subRow.renewal_date || ''),
+          updatedAt: String(subRow.updated_at || ''),
+        };
+      }
+    }
+
+    let refStatus: 'pending' | 'verified' | 'failed' | 'unknown' = 'unknown';
+    if (reference) {
+      const memTx = paystackTxStore.get(reference);
+      if (memTx && memTx.userId === caller.userId) {
+        refStatus = memTx.status;
+      }
+      if (sb) {
+        try {
+          const { data: txRow } = await sb
+            .from('paystack_transactions')
+            .select('status,user_id')
+            .eq('reference', reference)
+            .maybeSingle();
+          if (txRow && txRow.user_id === caller.userId) {
+            const st = String(txRow.status);
+            if (st === 'verified' || st === 'failed' || st === 'pending') {
+              refStatus = st;
+            }
+          }
+        } catch {
+          // Table may not exist yet; rely on subscription/in-memory state
+        }
+      }
+      if (refStatus === 'unknown' && processedPaystackRefs.has(reference)) {
+        refStatus = 'verified';
+      }
+    }
+
+    res.json({
+      paymentStatus: refStatus,
+      activated: refStatus === 'verified' || subscription?.status === 'active',
+      subscription,
+    });
+  });
+
+  // Paystack webhook — ONLY endpoint allowed to activate paid plans.
+  // Verifies x-paystack-signature (HMAC-SHA512 over raw bytes) AND double-verifies
+  // transaction status, exact amount, and currency with Paystack's verify API.
+  app.post('/api/paystack/webhook', async (req, res) => {
+    const secretKey = getPaystackSecretKey();
+    const webhookSecret = getPaystackWebhookSecret();
+    if (!secretKey || !webhookSecret) {
+      res.status(503).json({ error: 'Paystack webhook secret is not configured.' });
+      return;
+    }
+
+    const signatureHeader = req.headers['x-paystack-signature'];
+    const signature = typeof signatureHeader === 'string' ? signatureHeader.trim() : '';
+    const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+
+    if (!signature || !rawBody || rawBody.length === 0) {
+      res.status(401).json({ error: 'Missing webhook signature or raw payload.' });
+      return;
+    }
+
+    const computed = crypto.createHmac('sha512', webhookSecret).update(rawBody).digest('hex');
+    const sigBuf = Buffer.from(signature, 'utf8');
+    const compBuf = Buffer.from(computed, 'utf8');
+    if (sigBuf.length !== compBuf.length || !crypto.timingSafeEqual(sigBuf, compBuf)) {
+      res.status(401).json({ error: 'Invalid Paystack webhook signature.' });
+      return;
+    }
+
+    let payload: {
+      event?: string;
+      data?: {
+        reference?: string;
+        amount?: number;
+        currency?: string;
+        status?: string;
+        metadata?: {
+          user_id?: string;
+          plan_cadence?: string;
+        };
+      };
+    };
+
+    try {
+      payload = JSON.parse(rawBody.toString('utf8'));
+    } catch {
+      res.status(400).json({ error: 'Invalid JSON webhook body.' });
+      return;
+    }
+
+    if (payload.event !== 'charge.success') {
+      res.status(200).json({ received: true, ignored: true });
+      return;
+    }
+
+    const reference = cleanText(payload.data?.reference, 120);
+    if (!reference || !/^[a-zA-Z0-9._-]+$/.test(reference)) {
+      res.status(400).json({ error: 'Invalid payment reference.' });
+      return;
+    }
+
+    // Idempotency guard (in-memory)
+    if (processedPaystackRefs.has(reference)) {
+      res.status(200).json({ received: true, duplicate: true });
+      return;
+    }
+
+    const sb = getSupabaseAdmin();
+    if (!sb) {
+      res.status(503).json({
+        error: 'SUPABASE_SERVICE_ROLE_KEY is required on the server to activate verified subscriptions.',
+      });
+      return;
+    }
+
+    // Idempotency guard (persistent Supabase table, when present)
+    try {
+      const { data: existingTx } = await sb
+        .from('paystack_transactions')
+        .select('status')
+        .eq('reference', reference)
+        .maybeSingle();
+      if (existingTx && existingTx.status === 'verified') {
+        processedPaystackRefs.add(reference);
+        res.status(200).json({ received: true, duplicate: true });
+        return;
+      }
+    } catch {
+      // Optional table not yet created; continue with Paystack API verification
+    }
+
+    // Double-verify directly with Paystack API (never trust webhook payload fields alone)
+    interface PaystackVerifyData {
+      status?: string;
+      reference?: string;
+      amount?: number;
+      currency?: string;
+      customer?: { email?: string };
+      metadata?: { user_id?: string; plan_cadence?: string };
+    }
+
+    let verifyData: PaystackVerifyData | undefined;
+    try {
+      const vRes = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+        {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${secretKey}` },
+        }
+      );
+      const vJson = (await vRes.json().catch(() => ({}))) as {
+        status?: boolean;
+        data?: PaystackVerifyData;
+      };
+      if (!vRes.ok || !vJson.status || !vJson.data) {
+        res.status(502).json({ error: 'Unable to verify transaction with Paystack.' });
+        return;
+      }
+      verifyData = vJson.data;
+    } catch {
+      res.status(502).json({ error: 'Paystack verification request failed.' });
+      return;
+    }
+    if (!verifyData) {
+      res.status(502).json({ error: 'Unable to verify transaction with Paystack.' });
+      return;
+    }
+
+    const verifiedUserId = cleanText(verifyData.metadata?.user_id, 128);
+    const verifiedCadence = cleanText(verifyData.metadata?.plan_cadence, 24).toLowerCase() as PaidPlanCadence;
+
+    if (!verifiedUserId || !VALID_PAID_PLANS.has(verifiedCadence)) {
+      res.status(400).json({ error: 'Missing valid user or plan metadata on transaction.' });
+      return;
+    }
+
+    const expectedPlan = SERVER_PLAN_PRICING[verifiedCadence];
+    const verifiedAmount = Number(verifyData.amount);
+    const verifiedCurrency = cleanText(verifyData.currency, 8).toUpperCase();
+    const verifiedStatus = cleanText(verifyData.status, 24).toLowerCase();
+
+    // Cross-check pending attempt record if we have it
+    const pendingTx = paystackTxStore.get(reference);
+    if (
+      pendingTx &&
+      (pendingTx.userId !== verifiedUserId ||
+        pendingTx.planCadence !== verifiedCadence ||
+        pendingTx.expectedAmount !== verifiedAmount ||
+        pendingTx.expectedCurrency !== verifiedCurrency)
+    ) {
+      pendingTx.status = 'failed';
+      res.status(400).json({ error: 'Payment details do not match initialized order.' });
+      return;
+    }
+
+    if (
+      verifiedStatus !== 'success' ||
+      !Number.isInteger(verifiedAmount) ||
+      verifiedAmount !== expectedPlan.amountSubunit ||
+      verifiedCurrency !== expectedPlan.currency
+    ) {
+      if (pendingTx) pendingTx.status = 'failed';
+      try {
+        await sb
+          .from('paystack_transactions')
+          .update({
+            status: 'failed',
+            paid_amount: Number.isFinite(verifiedAmount) ? verifiedAmount : null,
+            verified_at: new Date().toISOString(),
+          })
+          .eq('reference', reference);
+      } catch {
+        // Ignore if table not present
+      }
+      res.status(400).json({ error: 'Payment verification failed: status, amount, or currency mismatch.' });
+      return;
+    }
+
+    // Activate subscription in Supabase (one-time fixed term, NO auto-renewal)
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const { data: currentSub } = await sb
+      .from('subscriptions')
+      .select('started_at,renewal_date,status')
+      .eq('user_id', verifiedUserId)
+      .maybeSingle();
+
+    const currentExpiryMs =
+      currentSub && isSubscriptionRowActive(currentSub)
+        ? Date.parse(String(currentSub.renewal_date))
+        : 0;
+    const baseMs = currentExpiryMs > nowMs ? currentExpiryMs : nowMs;
+    const expiresIso = new Date(baseMs + expectedPlan.days * 24 * 60 * 60 * 1000).toISOString();
+    const startedIso = currentExpiryMs > nowMs && currentSub?.started_at ? String(currentSub.started_at) : nowIso;
+
+    const { error: upErr } = await sb.from('subscriptions').upsert(
+      {
+        user_id: verifiedUserId,
+        plan_cadence: verifiedCadence,
+        status: 'active',
+        amount: expectedPlan.priceUsd,
+        currency: expectedPlan.currency,
+        started_at: startedIso,
+        renewal_date: expiresIso,
+        updated_at: nowIso,
+      },
+      { onConflict: 'user_id' }
+    );
+
+    if (upErr) {
+      res.status(500).json({ error: 'Failed to persist verified subscription.' });
+      return;
+    }
+
+    processedPaystackRefs.add(reference);
+    if (pendingTx) {
+      pendingTx.status = 'verified';
+      pendingTx.verifiedAt = nowIso;
+    } else {
+      paystackTxStore.set(reference, {
+        reference,
+        userId: verifiedUserId,
+        email: cleanText(verifyData.customer?.email, 254),
+        planCadence: verifiedCadence,
+        expectedAmount: expectedPlan.amountSubunit,
+        expectedCurrency: expectedPlan.currency,
+        status: 'verified',
+        createdAt: nowIso,
+        verifiedAt: nowIso,
+      });
+    }
+
+    try {
+      await sb.from('paystack_transactions').upsert(
+        {
+          reference,
+          user_id: verifiedUserId,
+          email: cleanText(verifyData.customer?.email, 254),
+          plan_cadence: verifiedCadence,
+          expected_amount: expectedPlan.amountSubunit,
+          paid_amount: verifiedAmount,
+          currency: expectedPlan.currency,
+          status: 'verified',
+          verified_at: nowIso,
+        },
+        { onConflict: 'reference' }
+      );
+    } catch {
+      // Optional audit table may not exist yet
+    }
+
+    appendAuditLog({
+      type: 'subscription',
+      userId: verifiedUserId,
+      detail: `Verified Paystack ${verifiedCadence} payment (${expectedPlan.priceUsd} USD, ref ${reference})`,
+      meta: verifiedCadence,
+    });
+
+    res.status(200).json({ received: true, activated: true });
   });
 
   // Priority Support ticket endpoints (server-gated to Yearly plan)

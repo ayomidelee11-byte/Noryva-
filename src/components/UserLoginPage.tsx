@@ -1,7 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, ExternalLink, Loader2, MailCheck, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, Loader2, MailCheck, ShieldCheck } from 'lucide-react';
 import { BrandMark } from '@/src/components/BrandMark';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
+import { useTheme } from '@/src/components/ThemeContext';
+import {
+  generateGoogleNonce,
+  GOOGLE_CLIENT_ID,
+  loadGoogleIdentityScript,
+} from '@/src/lib/supabase';
 import { JURISDICTION_LIST } from '@/src/lib/taxEngine';
 import { CURRENCY_LIST } from '@/src/lib/currency';
 import type { CountryCode, CurrencyCode, UserType } from '@/src/types';
@@ -21,12 +27,11 @@ interface UserLoginPageProps {
   ) => Promise<boolean>;
   onVerifyCode: (email: string, code: string) => Promise<boolean>;
   onResendCode: (email: string) => Promise<boolean>;
-  onContinueWithGoogle: () => Promise<void>;
+  onGoogleCredential: (idToken: string, rawNonce: string) => Promise<boolean>;
   onClearFeedback?: () => void;
   error: string | null;
   notice?: string | null;
   pendingVerifyEmail?: string | null;
-  googlePopupUrl?: string | null;
   onDismissVerify?: () => void;
 }
 
@@ -36,14 +41,14 @@ export function UserLoginPage({
   onSignUpEmail,
   onVerifyCode,
   onResendCode,
-  onContinueWithGoogle,
+  onGoogleCredential,
   onClearFeedback,
   error,
   notice,
   pendingVerifyEmail,
-  googlePopupUrl,
   onDismissVerify,
 }: UserLoginPageProps) {
+  const { theme } = useTheme();
   const [mode, setMode] = useState<'signin' | 'signup' | 'verify'>(
     pendingVerifyEmail ? 'verify' : 'signin'
   );
@@ -58,6 +63,13 @@ export function UserLoginPage({
   const [resending, setResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [gisError, setGisError] = useState<string | null>(null);
+  const [gisVersion, setGisVersion] = useState(0);
+
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+  const rawNonceRef = useRef<string>('');
+  const onGoogleCredentialRef = useRef(onGoogleCredential);
+  onGoogleCredentialRef.current = onGoogleCredential;
 
   useEffect(() => {
     if (pendingVerifyEmail) {
@@ -132,14 +144,74 @@ export function UserLoginPage({
     }
   };
 
-  const handleGoogle = async () => {
-    setGoogleLoading(true);
-    try {
-      await onContinueWithGoogle();
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
+  // Initialize Google Identity Services with a fresh SHA-256 nonce and render official button
+  useEffect(() => {
+    if (mode === 'verify') return;
+    let cancelled = false;
+
+    const setupGis = async () => {
+      try {
+        setGisError(null);
+        const [googleId, noncePair] = await Promise.all([
+          loadGoogleIdentityScript(),
+          generateGoogleNonce(),
+        ]);
+        if (cancelled || !googleBtnRef.current) return;
+
+        rawNonceRef.current = noncePair.rawNonce;
+
+        googleId.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          nonce: noncePair.hashedNonce,
+          ux_mode: 'popup',
+          context: mode === 'signup' ? 'signup' : 'signin',
+          auto_select: false,
+          cancel_on_tap_outside: true,
+          callback: async (response) => {
+            if (!response.credential) {
+              setGisError('Google sign-in did not return an ID token. Please try again.');
+              setGisVersion((v) => v + 1);
+              return;
+            }
+            const rawNonce = rawNonceRef.current;
+            setGoogleLoading(true);
+            try {
+              const ok = await onGoogleCredentialRef.current(response.credential, rawNonce);
+              if (!ok && !cancelled) {
+                // Rotate to a fresh single-use nonce on failure
+                setGisVersion((v) => v + 1);
+              }
+            } finally {
+              if (!cancelled) setGoogleLoading(false);
+            }
+          },
+        });
+
+        googleBtnRef.current.innerHTML = '';
+        const containerWidth = Math.min(384, Math.max(240, googleBtnRef.current.parentElement?.clientWidth || 340));
+        googleId.renderButton(googleBtnRef.current, {
+          theme: theme === 'dark' ? 'filled_black' : 'outline',
+          size: 'large',
+          type: 'standard',
+          text: 'continue_with',
+          shape: 'rectangular',
+          logo_alignment: 'left',
+          width: containerWidth,
+        });
+      } catch (err) {
+        if (!cancelled) {
+          setGisError(
+            err instanceof Error ? err.message : 'Unable to load Google Sign-In.'
+          );
+        }
+      }
+    };
+
+    setupGis();
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, theme, gisVersion]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
@@ -430,33 +502,26 @@ export function UserLoginPage({
                 <div className="flex-1 h-px bg-[var(--border-hairline)]" />
               </div>
 
-              <button
-                type="button"
-                disabled={loading || googleLoading}
-                onClick={handleGoogle}
-                className="w-full h-10 flex items-center justify-center gap-2 bg-[var(--bg-canvas)] hover:bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] text-xs font-semibold rounded-lg transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {googleLoading ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Opening Google Sign-In...
-                  </>
-                ) : (
-                  'Continue with Google'
-                )}
-              </button>
+              <div className="space-y-2">
+                <div className="relative w-full flex flex-col items-center justify-center min-h-[44px]">
+                  <div
+                    ref={googleBtnRef}
+                    className={`w-full flex justify-center ${googleLoading ? 'opacity-50 pointer-events-none' : ''}`}
+                  />
+                  {googleLoading && (
+                    <div className="mt-2 inline-flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EAB308]" />
+                      Signing in with Google...
+                    </div>
+                  )}
+                </div>
 
-              {googlePopupUrl && (
-                <a
-                  href={googlePopupUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2 px-3 rounded-lg border border-[#EAB308]/50 bg-[#EAB308]/10 text-[11px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 hover:bg-[#EAB308]/20 transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-[#CA8A04] dark:text-[#EAB308]" />
-                  Open Google Sign-In in a new tab
-                </a>
-              )}
+                {gisError && (
+                  <div className="p-2.5 text-xs text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/25 rounded-lg text-center">
+                    {gisError}
+                  </div>
+                )}
+              </div>
             </>
           )}
 

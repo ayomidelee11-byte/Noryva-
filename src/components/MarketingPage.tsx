@@ -382,6 +382,9 @@ export function MarketingPage({
             <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1.5">
               Know your money. Know your tax. Start free with 60 trial points.
             </p>
+            <p className="text-xs text-[var(--text-secondary)] mt-2">
+              Secure checkout via Paystack. Plans do not auto-renew—you pay again when a plan ends. Full refund within 7 days of a first purchase on request by email.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
@@ -420,15 +423,11 @@ export function MarketingPage({
                       </div>
                     )}
 
-                    <p className="font-display text-3xl font-bold tabular-nums text-[var(--text-primary)]">
+                    <p className="font-display text-3xl font-bold tabular-nums text-[var(--text-primary)] mb-5">
                       ${plan.priceUsd}{' '}
                       <span className="text-xs font-normal text-[var(--text-secondary)]">
                         / {plan.periodLabel.replace('per ', '')}
                       </span>
-                    </p>
-
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed mt-3 mb-5 min-h-[34px]">
-                      {plan.description}
                     </p>
 
                     <ul className="space-y-2.5 mb-6 border-t border-[var(--border-hairline)] pt-4">

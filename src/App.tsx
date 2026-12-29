@@ -9,7 +9,7 @@ import {
   logOutUser,
   resendEmailOtpCode,
   signInWithEmail,
-  signInWithGoogle,
+  signInWithGoogleIdToken,
   signUpWithEmail,
   supabase,
   testConnection,
@@ -83,7 +83,6 @@ function NoryvaApp() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
-  const [googlePopupUrl, setGooglePopupUrl] = useState<string | null>(null);
   const [pendingPlan, setPendingPlan] = useState<PlanCadence | null>(null);
 
   const navigate = (target: RoutePath) => {
@@ -201,7 +200,6 @@ function NoryvaApp() {
   const handleSignInEmail = async (email: string, password: string) => {
     setAuthError(null);
     setAuthNotice(null);
-    setGooglePopupUrl(null);
     try {
       const user = await signInWithEmail(email, password);
       setProvisioning(true);
@@ -236,7 +234,6 @@ function NoryvaApp() {
   ): Promise<boolean> => {
     setAuthError(null);
     setAuthNotice(null);
-    setGooglePopupUrl(null);
     try {
       const { user, needsEmailConfirmation } = await signUpWithEmail(email, password, prefs);
       if (needsEmailConfirmation) {
@@ -292,21 +289,28 @@ function NoryvaApp() {
     }
   };
 
-  const handleContinueWithGoogle = async () => {
+  const handleGoogleCredential = async (
+    idToken: string,
+    rawNonce: string
+  ): Promise<boolean> => {
     setAuthError(null);
     setAuthNotice(null);
-    setGooglePopupUrl(null);
     try {
-      const result = await signInWithGoogle();
-      if (result.openedInNewTab) {
-        setGooglePopupUrl(result.authUrl);
-        setAuthNotice(
-          'Google sign-in opened in a new tab to avoid preview frame blocking. Complete sign-in there to enter your workspace.'
-        );
-      }
+      const user = await signInWithGoogleIdToken(idToken, rawNonce);
+      setProvisioning(true);
+      const data = await ensureUserProvisioned(user);
+      setProfile(data.profile);
+      setWallet(data.wallet);
+      setSubscription(data.subscription);
+      setPendingVerifyEmail(null);
+      navigate('/workspace');
+      return true;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in is not enabled yet in Supabase.';
+      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
       setAuthError(msg);
+      return false;
+    } finally {
+      setProvisioning(false);
     }
   };
 
@@ -385,7 +389,7 @@ function NoryvaApp() {
           onSignUpEmail={handleSignUpEmail}
           onVerifyCode={handleVerifyEmailCode}
           onResendCode={handleResendEmailCode}
-          onContinueWithGoogle={handleContinueWithGoogle}
+          onGoogleCredential={handleGoogleCredential}
           onClearFeedback={() => {
             setAuthError(null);
             setAuthNotice(null);
@@ -393,7 +397,6 @@ function NoryvaApp() {
           error={authError}
           notice={authNotice}
           pendingVerifyEmail={pendingVerifyEmail}
-          googlePopupUrl={googlePopupUrl}
           onDismissVerify={() => setPendingVerifyEmail(null)}
         />
       </Suspense>
@@ -420,7 +423,7 @@ function NoryvaApp() {
             onSignUpEmail={handleSignUpEmail}
             onVerifyCode={handleVerifyEmailCode}
             onResendCode={handleResendEmailCode}
-            onContinueWithGoogle={handleContinueWithGoogle}
+            onGoogleCredential={handleGoogleCredential}
             onClearFeedback={() => {
               setAuthError(null);
               setAuthNotice(null);
@@ -428,7 +431,6 @@ function NoryvaApp() {
             error={authError}
             notice={authNotice}
             pendingVerifyEmail={pendingVerifyEmail}
-            googlePopupUrl={googlePopupUrl}
             onDismissVerify={() => setPendingVerifyEmail(null)}
           />
         </Suspense>

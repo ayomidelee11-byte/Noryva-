@@ -1,4 +1,4 @@
-import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { BrandMark } from '@/src/components/BrandMark';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
 
@@ -10,17 +10,6 @@ interface LegalPageProps {
 }
 
 const LAST_UPDATED = 'December 29, 2026';
-
-function ConfirmNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="my-3 flex items-start gap-2.5 rounded-lg border-l-2 border-[#EAB308] bg-[#EAB308]/8 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-primary)]">
-      <AlertCircle className="w-3.5 h-3.5 text-[#CA8A04] dark:text-[#EAB308] shrink-0 mt-0.5" />
-      <span>
-        <strong className="font-semibold">To confirm:</strong> {children}
-      </span>
-    </div>
-  );
-}
 
 export function LegalPage({ page, onNavigate }: LegalPageProps) {
   const isPrivacy = page === 'privacy';
@@ -197,11 +186,6 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 Priority support tickets and basic server audit events are currently held in
                 temporary server memory while persistent ticket storage is finalized.
               </p>
-              <ConfirmNote>
-                Please confirm the exact hosting region selected for your Supabase project and
-                whether cross-border transfers outside Nigeria apply (so users can be informed
-                under NDPA 2023).
-              </ConfirmNote>
             </section>
 
             <section id="third-parties" className="space-y-3 scroll-mt-20">
@@ -239,15 +223,13 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                   Verification codes and password reset emails are currently sent via Supabase.
                 </li>
                 <li>
-                  <strong className="text-[var(--text-primary)]">Payment provider:</strong> No live
-                  card or payment processor is connected in this version of the app.
+                  <strong className="text-[var(--text-primary)]">Paystack (payment provider):</strong>{' '}
+                  Processes paid plan checkouts in USD. When you purchase a plan, Paystack receives
+                  your email address, payment reference, plan amount, and currency, and collects
+                  your payment method directly on Paystack&apos;s hosted checkout page. Noryva does
+                  not store your card numbers or bank login credentials. Plans do not auto-renew.
                 </li>
               </ul>
-              <ConfirmNote>
-                Update this section with the exact provider names before launching live billing or
-                custom email (for example: Resend or Brevo for SMTP; Paystack, Flutterwave, or
-                Stripe for payments).
-              </ConfirmNote>
             </section>
 
             <section id="retention" className="space-y-3 scroll-mt-20">
@@ -259,11 +241,6 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 active so you can return to them across sessions and tax years. Individual income,
                 expense, and calendar entries can be removed inside the workspace anytime.
               </p>
-              <ConfirmNote>
-                Please confirm your exact retention schedule after an account is deleted (e.g.
-                delete all user data within 30 days, and how long backups or accounting records are
-                retained if required by law).
-              </ConfirmNote>
             </section>
 
             <section id="ndpa-rights" className="space-y-3 scroll-mt-20">
@@ -303,11 +280,6 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 records, email the contact address below from the email registered to your account
                 with the subject line <strong className="text-[var(--text-primary)]">Delete My Noryva Account</strong>.
               </p>
-              <ConfirmNote>
-                Please confirm your target response window for manual deletion requests (for
-                example, within 14 or 30 days) or let us know if you want a self-service account
-                deletion button built into the workspace.
-              </ConfirmNote>
             </section>
 
             <section id="privacy-contact" className="space-y-3 scroll-mt-20">
@@ -333,13 +305,9 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               These Terms of Service govern your access to and use of Noryva, owned and operated by{' '}
               <strong className="font-semibold">Michael Omotayo, Lagos, Nigeria</strong>, at{' '}
               <span className="font-medium">noryvawebsite.vercel.app</span>. By creating an account
-              or using Noryva, you agree to these terms.
+              or using Noryva, you agree to these terms. These terms are governed by the laws of
+              the Federal Republic of Nigeria, and disputes go to Nigerian courts.
             </p>
-
-            <ConfirmNote>
-              Please confirm the governing law and jurisdiction (e.g. Federal Republic of Nigeria)
-              before publishing these terms for paid customers.
-            </ConfirmNote>
 
             <nav aria-label="Terms sections" className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-secondary)] p-4 sm:p-5">
               <p className="text-xs font-semibold text-[var(--text-primary)] mb-2.5">On this page</p>
@@ -351,7 +319,7 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 <li><a href="#ai-assistant" className="hover:text-[var(--text-primary)] underline-offset-2 hover:underline">5. AI assistant limits</a></li>
                 <li><a href="#availability-ip" className="hover:text-[var(--text-primary)] underline-offset-2 hover:underline">6. Availability &amp; your content</a></li>
                 <li><a href="#liability" className="hover:text-[var(--text-primary)] underline-offset-2 hover:underline">7. Limits of liability</a></li>
-                <li><a href="#terms-contact" className="hover:text-[var(--text-primary)] underline-offset-2 hover:underline">8. Changes &amp; contact</a></li>
+                <li><a href="#terms-contact" className="hover:text-[var(--text-primary)] underline-offset-2 hover:underline">8. Governing law &amp; contact</a></li>
               </ol>
             </nav>
 
@@ -361,23 +329,25 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               </h2>
               <p>
                 New Noryva accounts start with <strong className="text-[var(--text-primary)]">60 free trial points</strong>{' '}
-                to explore the workspace. Paid plans are priced as follows:
+                to explore the workspace. Paid plans are priced in USD as follows:
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li><strong className="text-[var(--text-primary)]">Weekly:</strong> $9 per week (20 AI questions per week, Nigeria calculator, PDF export).</li>
-                <li><strong className="text-[var(--text-primary)]">Monthly:</strong> $24 per month (150 AI questions per month, spreadsheet workspace, CSV &amp; PDF export).</li>
+                <li><strong className="text-[var(--text-primary)]">Monthly:</strong> $24 per month (150 AI questions per month, spreadsheet workspace, CSV export).</li>
                 <li><strong className="text-[var(--text-primary)]">Quarterly:</strong> $59 per quarter (600 AI questions per quarter, PNG export, quarterly tax summary report, Nigeria &amp; Ghana calculators, advanced graphs).</li>
                 <li><strong className="text-[var(--text-primary)]">Yearly:</strong> $199 per year (3,000 AI questions per year, all supported countries, annual tax report, priority support).</li>
               </ul>
               <p>
-                Plan limits and AI quotas are enforced on the server based on your active
-                subscription record.
+                Payments are processed securely by{' '}
+                <strong className="text-[var(--text-primary)]">Paystack</strong>. A paid plan is
+                activated only after Noryva&apos;s server verifies the payment, amount, and currency
+                via Paystack webhooks. Plan limits and AI quotas are enforced on the server based on
+                your active subscription record.
               </p>
-              <ConfirmNote>
-                In the current app version, plan activation is simulated inside the subscription
-                modal with <strong>no real card charges</strong>. Confirm when live billing goes
-                online, which payment provider will process charges, and whether plans auto-renew.
-              </ConfirmNote>
+              <p className="text-[var(--text-primary)]">
+                Plans do not auto-renew. When your plan expires, paid features are locked again
+                until you choose to pay for another term.
+              </p>
             </section>
 
             <section id="cancellation-refunds" className="space-y-3 scroll-mt-20">
@@ -385,15 +355,22 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 2. Cancellation &amp; refunds
               </h2>
               <p>
-                Because live card billing is not yet connected in this build, no automatic charges
-                or renewal fees are taken from your payment method right now.
+                Because plans do not auto-renew, there is no recurring subscription to cancel and
+                you will not be charged again automatically when a term ends. Access to paid
+                features continues until the end of your paid period, after which paid features
+                lock again.
               </p>
-              <ConfirmNote>
-                Before accepting real payments, please confirm your exact policy on: (a) how users
-                cancel (e.g. anytime before the renewal date to keep access through the paid
-                period), and (b) whether refunds are offered (e.g. no partial-period refunds, or a
-                7-day/14-day refund window for first-time purchases).
-              </ConfirmNote>
+              <p className="text-[var(--text-primary)]">
+                <strong>Refunds:</strong> We offer a full refund within 7 days of a first purchase,
+                on request by email at{' '}
+                <a
+                  href="mailto:ayomidelee11@gmail.com"
+                  className="underline decoration-[#EAB308] underline-offset-4"
+                >
+                  ayomidelee11@gmail.com
+                </a>
+                . Please include your registered account email and Paystack payment reference.
+              </p>
             </section>
 
             <section id="tax-estimates" className="space-y-3 scroll-mt-20">
@@ -474,29 +451,32 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 lost profits, indirect or consequential damages, or decisions made based on
                 illustrative estimates, reference FX rates, or AI explanations generated in the app.
               </p>
-              <ConfirmNote>
-                Please confirm whether you want a monetary liability cap added (for example, capped
-                at the amount you paid for Noryva in the prior 12 months) once paid billing launches.
-              </ConfirmNote>
+              <p className="text-[var(--text-primary)]">
+                Our total liability will not exceed the amount you paid for Noryva in the 12 months
+                before the claim, to the extent permitted by law.
+              </p>
             </section>
 
             <section id="terms-contact" className="space-y-3 scroll-mt-20">
               <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                8. Changes &amp; contact
+                8. Governing law, changes &amp; contact
               </h2>
               <p>
-                We may update these terms as features change. Continued use of Noryva after an
-                update means you accept the revised terms. Questions about these terms can be sent
-                to:
+                These terms are governed by the laws of the Federal Republic of Nigeria, and
+                disputes go to Nigerian courts. We may update these terms as features change.
+                Continued use of Noryva after an update means you accept the revised terms.
+              </p>
+              <p>
+                Questions about these terms can be sent to:
+              </p>
+              <p className="font-medium text-[var(--text-primary)]">
+                Michael Omotayo (Noryva), Lagos, Nigeria
               </p>
               <p className="font-medium text-[var(--text-primary)]">
                 <a href="mailto:ayomidelee11@gmail.com" className="underline decoration-[#EAB308] underline-offset-4">
                   ayomidelee11@gmail.com
                 </a>
               </p>
-              <ConfirmNote>
-                Confirm the public support/legal email address you want shown here.
-              </ConfirmNote>
             </section>
           </article>
         )}

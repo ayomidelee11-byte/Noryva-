@@ -81,6 +81,10 @@ export function UpgradePromptModal({
           </div>
         )}
 
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-5">
+          Paid plans are billed securely via Paystack with no auto-renewal. Full refund within 7 days of a first purchase on request by email.
+        </p>
+
         <div className="flex items-center justify-end gap-2.5">
           <button
             type="button"
@@ -94,7 +98,7 @@ export function UpgradePromptModal({
             onClick={() => onUpgrade(prompt.requiredPlan)}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors cursor-pointer"
           >
-            Upgrade to {target.label}
+            Choose {target.label}
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

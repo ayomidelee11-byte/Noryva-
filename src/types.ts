@@ -40,7 +40,7 @@ export interface CreditLedgerEntry {
 export interface SubscriptionRecord {
   userId: string;
   planCadence: PlanCadence;
-  status: 'active' | 'cancelled';
+  status: 'active' | 'cancelled' | 'expired';
   amount: number;
   currency: CurrencyCode;
   startedAt: string;

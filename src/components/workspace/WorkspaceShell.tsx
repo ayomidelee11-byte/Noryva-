@@ -35,7 +35,6 @@ import {
   exportTransactionsCsv,
 } from '@/src/lib/exports';
 import {
-  activateSubscriptionDoc,
   addCalendarItemDoc,
   addExpenseDoc,
   addIncomeDoc,
@@ -43,6 +42,7 @@ import {
   deleteExpenseDoc,
   deleteIncomeDoc,
   fetchTaxRulesFromSupabase,
+  isInsideIframe,
   loadWorkspaceData,
   logExportEventDoc,
   saveAiMessageDoc,
@@ -55,6 +55,11 @@ import {
   updateIncomeDoc,
   updateUserProfile,
 } from '@/src/lib/supabase';
+import {
+  checkPaystackPaymentStatus,
+  initializePaystackCheckout,
+} from '@/src/lib/paystack';
+import { isSubscriptionActive } from '@/src/lib/planLimits';
 import {
   CREDIT_COSTS,
   PLAN_PRICING,
@@ -187,8 +192,8 @@ export function WorkspaceShell({
         displayName: profile.displayName,
         countryCode: profile.countryCode,
         defaultCurrency: profile.defaultCurrency,
-        planStatus: subscription?.status === 'active' ? 'active' : 'trial',
-        planCadence: subscription?.status === 'active' ? subscription.planCadence : null,
+        planStatus: isSubscriptionActive(subscription) ? 'active' : 'trial',
+        planCadence: isSubscriptionActive(subscription) && subscription ? subscription.planCadence : null,
         creditsRemaining: wallet.balance,
         pointsConsumed: wallet.totalSpent,
       }),
@@ -202,7 +207,54 @@ export function WorkspaceShell({
     }
   }, [pendingPlan]);
 
-  const isSubscribed = subscription?.status === 'active';
+  // Read-only status polling after returning from Paystack checkout (webhook activates plans)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') !== 'verify') return;
+    const reference = params.get('reference') || '';
+    if (!reference) return;
+
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 8;
+    showToast('Confirming your payment with Paystack...');
+
+    const poll = async () => {
+      while (!cancelled && attempts < maxAttempts) {
+        attempts += 1;
+        try {
+          const result = await checkPaystackPaymentStatus(reference);
+          if (cancelled) return;
+          if (result.subscription) {
+            onSubscriptionChange(result.subscription);
+          }
+          if (result.paymentStatus === 'verified') {
+            window.history.replaceState({}, '', '/workspace');
+            showToast('Payment verified! Your plan is now active.');
+            return;
+          }
+          if (result.paymentStatus === 'failed') {
+            window.history.replaceState({}, '', '/workspace');
+            showToast('Payment verification failed. No plan was activated.');
+            return;
+          }
+        } catch {
+          // Retry briefly while webhook settles
+        }
+        await new Promise((r) => window.setTimeout(r, 2000));
+      }
+      if (!cancelled) {
+        window.history.replaceState({}, '', '/workspace');
+        showToast('Still waiting for Paystack webhook confirmation. Please refresh shortly.');
+      }
+    };
+    poll();
+    return () => {
+      cancelled = true;
+    };
+  }, [onSubscriptionChange]);
+
+  const isSubscribed = isSubscriptionActive(subscription);
 
   // Tax calculations in jurisdiction currency
   const activeRule = TAX_RULES[profile.countryCode] || TAX_RULES.US;
@@ -713,21 +765,18 @@ export function WorkspaceShell({
     setAiMessages((prev) => [...prev, userMsg, assistantMsg]);
   };
 
-  const handleActivatePlan = async (cadence: PlanCadence) => {
-    const nextSub = await activateSubscriptionDoc(profile.uid, cadence, subscription);
-    onSubscriptionChange(nextSub);
-    fetch('/api/audit/event', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'subscription',
-        userId: profile.uid,
-        detail: `Activated ${cadence} plan`,
-        meta: cadence,
-      }),
-    }).catch(() => undefined);
+  const handleStartCheckout = async (
+    cadence: PlanCadence
+  ): Promise<{ authorizationUrl?: string; openedNewTab?: boolean }> => {
+    const result = await initializePaystackCheckout(cadence);
     onClearPendingPlan();
-    showToast(`${PLAN_PRICING[cadence].label} All-Access plan is now active.`);
+    if (isInsideIframe()) {
+      window.open(result.authorizationUrl, '_blank', 'noopener,noreferrer');
+      showToast('Paystack checkout opened in a new tab.');
+      return { authorizationUrl: result.authorizationUrl, openedNewTab: true };
+    }
+    window.location.assign(result.authorizationUrl);
+    return { authorizationUrl: result.authorizationUrl, openedNewTab: false };
   };
 
   const navItems: Array<{ id: WorkspaceTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -792,9 +841,9 @@ export function WorkspaceShell({
               {isSubscribed ? 'All-Access Active' : `${wallet.balance} / ${wallet.initialAllocation} Trial Points`}
             </span>
           </div>
-          {isSubscribed ? (
+          {isSubscribed && subscription ? (
             <p className="text-[11px] text-[#94A8C4]">
-              {PLAN_PRICING[subscription.planCadence].label} · Renews {formatDateShort(subscription.renewalDate.slice(0, 10))}
+              {PLAN_PRICING[subscription.planCadence].label} · Expires {formatDateShort(subscription.renewalDate.slice(0, 10))}
             </p>
           ) : (
             <div className="space-y-1.5 mt-1.5">
@@ -1104,7 +1153,7 @@ export function WorkspaceShell({
         creditLedger={creditLedger}
         subscription={subscription}
         initialPlan={upgradeTargetPlan || pendingPlan}
-        onActivatePlan={handleActivatePlan}
+        onStartCheckout={handleStartCheckout}
       />
 
       {/* Upgrade Prompt Modal (triggered by server-enforced limits & quotas) */}

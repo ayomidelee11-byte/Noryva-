@@ -556,52 +556,6 @@ export async function spendCreditsDoc(
   }
 }
 
-export async function activateSubscriptionDoc(
-  uid: string,
-  cadence: PlanCadence,
-  existingSub: SubscriptionRecord | null
-): Promise<SubscriptionRecord> {
-  const plan = PLAN_PRICING[cadence];
-  const renewal = new Date(Date.now() + plan.days * 24 * 60 * 60 * 1000);
-  const path = `users/${uid}/subscriptions/active`;
-  try {
-    if (existingSub) {
-      await updateDoc(doc(db, path), {
-        planCadence: cadence,
-        status: 'active',
-        amount: plan.priceUsd,
-        currency: 'USD',
-        renewalDate: Timestamp.fromDate(renewal),
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await setDoc(doc(db, path), {
-        userId: uid,
-        planCadence: cadence,
-        status: 'active',
-        amount: plan.priceUsd,
-        currency: 'USD',
-        startedAt: serverTimestamp(),
-        renewalDate: Timestamp.fromDate(renewal),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    const now = new Date().toISOString();
-    return {
-      userId: uid,
-      planCadence: cadence,
-      status: 'active',
-      amount: plan.priceUsd,
-      currency: 'USD',
-      startedAt: existingSub?.startedAt || now,
-      renewalDate: renewal.toISOString(),
-      updatedAt: now,
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
 export async function saveAiMessageDoc(
   uid: string,
   payload: Omit<AiConversationMessage, 'id' | 'userId' | 'createdAt'>

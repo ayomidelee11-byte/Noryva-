@@ -229,59 +229,146 @@ export async function resendEmailOtpCode(email: string): Promise<void> {
   }
 }
 
-export async function isGoogleAuthEnabled(): Promise<boolean | null> {
-  if (!isSupabaseConfigured) return false;
-  try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
-      headers: { apikey: SUPABASE_ANON_KEY },
-    });
-    if (!res.ok) return null;
-    const settings = (await res.json()) as { external?: { google?: boolean } };
-    return Boolean(settings?.external?.google);
-  } catch {
-    return null;
+export const GOOGLE_CLIENT_ID =
+  (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ||
+  '625215577851-sjf1c09hht4m6q14hn1ee70o8glq3gvc.apps.googleusercontent.com';
+
+export interface GoogleCredentialResponse {
+  credential?: string;
+  select_by?: string;
+}
+
+export interface GoogleAccountsId {
+  initialize: (config: {
+    client_id: string;
+    callback: (response: GoogleCredentialResponse) => void;
+    nonce?: string;
+    auto_select?: boolean;
+    cancel_on_tap_outside?: boolean;
+    context?: 'signin' | 'signup' | 'use';
+    ux_mode?: 'popup' | 'redirect';
+  }) => void;
+  renderButton: (
+    parent: HTMLElement,
+    options: {
+      theme?: 'outline' | 'filled_blue' | 'filled_black';
+      size?: 'large' | 'medium' | 'small';
+      type?: 'standard' | 'icon';
+      text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+      shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+      logo_alignment?: 'left' | 'center';
+      width?: number | string;
+    }
+  ) => void;
+  cancel: () => void;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: GoogleAccountsId;
+      };
+    };
   }
 }
 
-export async function signInWithGoogle(): Promise<{
-  openedInNewTab: boolean;
-  authUrl: string | null;
-}> {
-  const googleEnabled = await isGoogleAuthEnabled();
-  if (googleEnabled === false) {
-    throw new Error(
-      'Google Sign-In is still disabled in your Supabase project. Please use Email & Password above, or enable Google in Supabase → Authentication → Providers (with your Google OAuth Client ID & Secret).'
-    );
-  }
-
-  const redirectTo = `${window.location.origin}/workspace`;
-
-  if (isInsideIframe()) {
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo,
-        skipBrowserRedirect: true,
-        queryParams: { prompt: 'select_account' },
-      },
-    });
-    assertSupabaseError(error, 'signInWithGoogle');
-    const url = data?.url || null;
-    if (url) {
-      window.open(url, '_blank', 'noopener,noreferrer');
+export function loadGoogleIdentityScript(): Promise<GoogleAccountsId> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined') {
+      reject(new Error('Google Sign-In is only available in the browser.'));
+      return;
     }
-    return { openedInNewTab: true, authUrl: url };
+    if (window.google?.accounts?.id) {
+      resolve(window.google.accounts.id);
+      return;
+    }
+
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    );
+    const onLoad = () => {
+      if (window.google?.accounts?.id) {
+        resolve(window.google.accounts.id);
+      } else {
+        reject(new Error('Google Sign-In script loaded, but did not initialize properly.'));
+      }
+    };
+    const onError = () => {
+      reject(new Error('Unable to load Google Sign-In. Please check your connection and try again.'));
+    };
+
+    if (existing) {
+      existing.addEventListener('load', onLoad, { once: true });
+      existing.addEventListener('error', onError, { once: true });
+      // Also poll briefly in case the script finished loading before the listener attached
+      const start = Date.now();
+      const poll = window.setInterval(() => {
+        if (window.google?.accounts?.id) {
+          window.clearInterval(poll);
+          resolve(window.google.accounts.id);
+        } else if (Date.now() - start > 10000) {
+          window.clearInterval(poll);
+          reject(new Error('Google Sign-In took too long to load. Please refresh and try again.'));
+        }
+      }, 150);
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = onLoad;
+    script.onerror = onError;
+    document.head.appendChild(script);
+  });
+}
+
+export async function generateGoogleNonce(): Promise<{ rawNonce: string; hashedNonce: string }> {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const rawNonce = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawNonce));
+  const hashedNonce = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return { rawNonce, hashedNonce };
+}
+
+export async function signInWithGoogleIdToken(
+  idToken: string,
+  rawNonce: string
+): Promise<User> {
+  if (!idToken) {
+    throw new Error('Google did not return an ID token. Please try again.');
+  }
+  if (!rawNonce) {
+    throw new Error('Missing security nonce for Google sign-in. Please refresh and try again.');
   }
 
-  const { error } = await supabase.auth.signInWithOAuth({
+  const { data, error } = await supabase.auth.signInWithIdToken({
     provider: 'google',
-    options: {
-      redirectTo,
-      queryParams: { prompt: 'select_account' },
-    },
+    token: idToken,
+    nonce: rawNonce,
   });
-  assertSupabaseError(error, 'signInWithGoogle');
-  return { openedInNewTab: false, authUrl: null };
+
+  if (error) {
+    const lower = error.message.toLowerCase();
+    if (lower.includes('nonce')) {
+      throw new Error('Google sign-in security check (nonce) failed. Please try clicking Continue with Google again.');
+    }
+    if (lower.includes('audience') || lower.includes('client id')) {
+      throw new Error(
+        'Google Client ID is not authorized in Supabase. Add it under Supabase → Authentication → Providers → Google.'
+      );
+    }
+    throw new Error(error.message);
+  }
+
+  if (!data.user) {
+    throw new Error('No Supabase user session returned from Google sign-in.');
+  }
+
+  return data.user;
 }
 
 export async function logOutUser(): Promise<void> {
@@ -883,44 +970,6 @@ export async function spendCreditsDoc(
       balanceAfter: Number(entryData.balance_after),
       createdAt: entryData.created_at,
     },
-  };
-}
-
-export async function activateSubscriptionDoc(
-  uid: string,
-  cadence: PlanCadence,
-  existingSub: SubscriptionRecord | null
-): Promise<SubscriptionRecord> {
-  const plan = PLAN_PRICING[cadence];
-  const renewal = new Date(Date.now() + plan.days * 24 * 60 * 60 * 1000).toISOString();
-
-  const { data, error } = await supabase
-    .from('subscriptions')
-    .upsert(
-      {
-        user_id: uid,
-        plan_cadence: cadence,
-        status: 'active',
-        amount: plan.priceUsd,
-        currency: 'USD',
-        started_at: existingSub?.startedAt || new Date().toISOString(),
-        renewal_date: renewal,
-      },
-      { onConflict: 'user_id' }
-    )
-    .select('*')
-    .single();
-  assertSupabaseError(error, 'activate subscription');
-
-  return {
-    userId: data.user_id,
-    planCadence: data.plan_cadence as PlanCadence,
-    status: data.status as 'active' | 'cancelled',
-    amount: Number(data.amount),
-    currency: data.currency as CurrencyCode,
-    startedAt: data.started_at,
-    renewalDate: data.renewal_date,
-    updatedAt: data.updated_at,
   };
 }
 

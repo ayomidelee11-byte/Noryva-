@@ -131,7 +131,7 @@ export const PLAN_CARD_META: Record<
   }
 > = {
   weekly: {
-    ctaLabel: 'Start Weekly',
+    ctaLabel: 'Choose Weekly',
     features: [
       { text: 'Tax calculator (Nigeria)' },
       { text: 'Income and expense tracking' },
@@ -141,16 +141,16 @@ export const PLAN_CARD_META: Record<
     ],
   },
   monthly: {
-    ctaLabel: 'Start Monthly',
+    ctaLabel: 'Choose Monthly',
     features: [
       { text: 'Everything in Weekly' },
       { text: 'Spreadsheet workspace' },
-      { text: 'CSV and PDF export' },
+      { text: 'CSV export' },
       { text: '150 AI questions per month' },
     ],
   },
   quarterly: {
-    ctaLabel: 'Start Quarterly',
+    ctaLabel: 'Choose Quarterly',
     features: [
       { text: 'Everything in Monthly' },
       { text: 'Advanced graphs and trend analysis' },
@@ -162,7 +162,7 @@ export const PLAN_CARD_META: Record<
   },
   yearly: {
     badge: 'Best value',
-    ctaLabel: 'Start Yearly',
+    ctaLabel: 'Choose Yearly',
     features: [
       { text: 'Everything in Quarterly' },
       { text: 'All countries (Nigeria, USA, UK, Canada, Ghana and more)' },
@@ -211,3 +211,25 @@ export const FEATURE_LABELS: Record<string, { label: string; requiredPlan: PlanC
   priority_support: { label: 'Priority support', requiredPlan: 'yearly' },
   ai_assistant: { label: 'AI assistant questions', requiredPlan: 'monthly' },
 };
+
+export function isSubscriptionActive(
+  sub: { status?: string; renewalDate?: string | null } | null | undefined
+): boolean {
+  if (!sub || sub.status !== 'active') return false;
+  if (!sub.renewalDate) return false;
+  const expiryMs = Date.parse(sub.renewalDate);
+  return Number.isFinite(expiryMs) && expiryMs > Date.now();
+}
+
+export function isSubscriptionExpired(
+  sub: { status?: string; renewalDate?: string | null } | null | undefined
+): boolean {
+  if (!sub) return false;
+  if (sub.status === 'expired') return true;
+  if (sub.status === 'active' && sub.renewalDate) {
+    const expiryMs = Date.parse(sub.renewalDate);
+    return Number.isFinite(expiryMs) && expiryMs <= Date.now();
+  }
+  return false;
+}
+

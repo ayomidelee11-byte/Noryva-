@@ -1,7 +1,13 @@
-import { useState } from 'react';
-import { Check, Clock, Coins, Loader2, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Clock, Coins, ExternalLink, Loader2, ShieldCheck, X } from 'lucide-react';
 import { formatDateShort, formatDateTime } from '@/src/lib/currency';
-import { PLAN_CARD_META, PLAN_ORDER } from '@/src/lib/planLimits';
+import { getPaystackConfig, type PaystackConfigInfo } from '@/src/lib/paystack';
+import {
+  isSubscriptionActive,
+  isSubscriptionExpired,
+  PLAN_CARD_META,
+  PLAN_ORDER,
+} from '@/src/lib/planLimits';
 import {
   PLAN_PRICING,
   type CreditLedgerEntry,
@@ -17,7 +23,7 @@ interface SubscriptionModalProps {
   creditLedger: CreditLedgerEntry[];
   subscription: SubscriptionRecord | null;
   initialPlan?: PlanCadence | null;
-  onActivatePlan: (cadence: PlanCadence) => Promise<void>;
+  onStartCheckout: (cadence: PlanCadence) => Promise<{ authorizationUrl?: string; openedNewTab?: boolean }>;
 }
 
 export function SubscriptionModal({
@@ -27,24 +33,42 @@ export function SubscriptionModal({
   creditLedger,
   subscription,
   initialPlan,
-  onActivatePlan,
+  onStartCheckout,
 }: SubscriptionModalProps) {
-  const [tab, setTab] = useState<'plans' | 'ledger'>(initialPlan ? 'plans' : wallet.balance === 0 ? 'plans' : 'plans');
-  const [activating, setActivating] = useState<PlanCadence | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<'plans' | 'ledger'>('plans');
+  const [busyPlan, setBusyPlan] = useState<PlanCadence | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
+  const [paystackConfig, setPaystackConfig] = useState<PaystackConfigInfo | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setTab('plans');
+    setErrorMsg(null);
+    setCheckoutLink(null);
+    getPaystackConfig()
+      .then((cfg) => setPaystackConfig(cfg))
+      .catch(() => setPaystackConfig(null));
+  }, [open]);
 
   if (!open) return null;
 
-  const isSubscribed = subscription?.status === 'active';
+  const isSubscribed = isSubscriptionActive(subscription);
+  const isExpired = isSubscriptionExpired(subscription);
 
-  const handleActivate = async (cadence: PlanCadence) => {
-    setActivating(cadence);
-    setNotice(null);
+  const handleCheckout = async (cadence: PlanCadence) => {
+    setBusyPlan(cadence);
+    setErrorMsg(null);
+    setCheckoutLink(null);
     try {
-      await onActivatePlan(cadence);
-      setNotice(`${PLAN_PRICING[cadence].label} All-Access plan activated. Full platform access is unlocked.`);
+      const result = await onStartCheckout(cadence);
+      if (result.authorizationUrl && result.openedNewTab) {
+        setCheckoutLink(result.authorizationUrl);
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to start Paystack checkout.');
     } finally {
-      setActivating(null);
+      setBusyPlan(null);
     }
   };
 
@@ -55,9 +79,11 @@ export function SubscriptionModal({
           <div>
             <h2 className="font-display text-lg font-bold">Subscription &amp; Trial Points</h2>
             <p className="text-xs text-[#CBD5E1] mt-0.5">
-              {isSubscribed
-                ? `All-Access Active · ${PLAN_PRICING[subscription.planCadence].label} · Renews ${formatDateShort(subscription.renewalDate.slice(0, 10))}`
-                : `${wallet.balance} / ${wallet.initialAllocation} Trial Points remaining`}
+              {isSubscribed && subscription
+                ? `Active · ${PLAN_PRICING[subscription.planCadence].label} · Expires ${formatDateShort(subscription.renewalDate.slice(0, 10))}`
+                : isExpired && subscription
+                  ? `${PLAN_PRICING[subscription.planCadence].label} expired on ${formatDateShort(subscription.renewalDate.slice(0, 10))}`
+                  : `${wallet.balance} / ${wallet.initialAllocation} Trial Points remaining`}
             </p>
           </div>
           <button
@@ -80,7 +106,7 @@ export function SubscriptionModal({
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            All-Access Plans
+            Plans
           </button>
           <button
             type="button"
@@ -96,24 +122,68 @@ export function SubscriptionModal({
         </div>
 
         <div className="p-6 overflow-y-auto space-y-5">
-          {!isSubscribed && wallet.balance === 0 && (
+          {isExpired && subscription && (
             <div className="p-4 rounded-xl bg-[#EAB308]/10 border border-[#EAB308]/35 text-xs text-[#92400E] dark:text-[#FDE68A]">
-              Your 60 free trial points have been used. Choose any All-Access billing cadence below to continue running AI explanations, tax estimates, and PDF/PNG exports.
+              Your {PLAN_PRICING[subscription.planCadence].label} plan expired on{' '}
+              {formatDateShort(subscription.renewalDate.slice(0, 10))}. Paid features are locked
+              until you choose a plan again.
             </div>
           )}
 
-          {notice && (
-            <div className="p-3.5 rounded-xl bg-[#10B981]/12 border border-[#10B981]/30 text-xs font-medium text-[#047857] dark:text-[#6EE7B7]">
-              {notice}
+          {!isSubscribed && !isExpired && wallet.balance === 0 && (
+            <div className="p-4 rounded-xl bg-[#EAB308]/10 border border-[#EAB308]/35 text-xs text-[#92400E] dark:text-[#FDE68A]">
+              Your 60 free trial points have been used. Choose any plan below to continue via
+              Paystack checkout.
+            </div>
+          )}
+
+          {!isSubscribed && initialPlan && (
+            <div className="p-3.5 rounded-xl bg-[#3478F6]/10 border border-[#3478F6]/30 text-xs text-[var(--text-primary)]">
+              Selected plan: <strong>{PLAN_PRICING[initialPlan].label}</strong> ($
+              {PLAN_PRICING[initialPlan].priceUsd} {PLAN_PRICING[initialPlan].periodLabel}). Click{' '}
+              <strong>{PLAN_CARD_META[initialPlan].ctaLabel}</strong> below to continue to Paystack
+              checkout.
+            </div>
+          )}
+
+          {paystackConfig && paystackConfig.mode === 'test' && (
+            <div className="p-3 rounded-xl bg-[var(--bg-surface-secondary)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)]">
+              Paystack is running in <strong>test mode</strong>. No real money is charged when
+              testing checkout.
+            </div>
+          )}
+
+          {paystackConfig && !paystackConfig.configured && (
+            <div className="p-3.5 rounded-xl bg-[#EAB308]/10 border border-[#EAB308]/35 text-xs text-[#92400E] dark:text-[#FDE68A]">
+              Paystack checkout is waiting for server configuration (
+              <code className="text-[11px]">PAYSTACK_SECRET_KEY</code>). Add your Paystack test
+              secret key in your server environment variables to enable checkout.
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="p-3.5 rounded-xl bg-[#DC2626]/10 border border-[#DC2626]/30 text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+              {errorMsg}
+            </div>
+          )}
+
+          {checkoutLink && (
+            <div className="p-3.5 rounded-xl bg-[#10B981]/12 border border-[#10B981]/30 text-xs text-[var(--text-primary)] flex flex-wrap items-center justify-between gap-2">
+              <span>Paystack checkout opened in a new tab. Complete payment there to activate your plan.</span>
+              <a
+                href={checkoutLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold underline decoration-[#EAB308] underline-offset-4"
+              >
+                Open Paystack Checkout
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
           )}
 
           {tab === 'plans' ? (
             <>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Active subscriptions unlock full access to all platform features during the billing period. Switch cadences any time.
-              </p>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {PLAN_ORDER.map((cadence) => {
                   const plan = PLAN_PRICING[cadence];
@@ -128,13 +198,15 @@ export function SubscriptionModal({
                         isCurrent
                           ? 'bg-[#10B981]/8 border-[#10B981]'
                           : isSelected || isYearly
-                            ? 'bg-[var(--bg-panel-subtle)] border-[#EAB308]'
+                            ? 'bg-[var(--bg-panel-subtle)] border-2 border-[#EAB308]'
                             : 'bg-[var(--bg-panel)] border-[var(--border-hairline)]'
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <h3 className="font-display text-base font-bold text-[var(--text-primary)]">{plan.label}</h3>
+                          <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                            {plan.label}
+                          </h3>
                           <div className="flex items-center gap-2">
                             {meta.badge && (
                               <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#EAB308] text-[#0F172A]">
@@ -142,16 +214,19 @@ export function SubscriptionModal({
                               </span>
                             )}
                             {plan.savingsTag && (
-                              <span className="text-xs font-semibold text-[#10B981]">{plan.savingsTag}</span>
+                              <span className="text-xs font-semibold text-[#10B981]">
+                                {plan.savingsTag}
+                              </span>
                             )}
                           </div>
                         </div>
-                        <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+                        <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mb-4">
                           ${plan.priceUsd}{' '}
-                          <span className="text-xs font-normal text-[var(--text-secondary)]">USD {plan.periodLabel}</span>
+                          <span className="text-xs font-normal text-[var(--text-secondary)]">
+                            USD {plan.periodLabel}
+                          </span>
                         </p>
-                        <p className="text-xs text-[var(--text-secondary)] mt-2 mb-4">{plan.description}</p>
-                        <ul className="space-y-1.5 text-xs mb-5">
+                        <ul className="space-y-1.5 text-xs mb-5 border-t border-[var(--border-hairline)] pt-3.5">
                           {meta.features.map((item) => (
                             <li key={item.text} className="flex items-start gap-2">
                               {item.comingSoon ? (
@@ -159,14 +234,14 @@ export function SubscriptionModal({
                               ) : (
                                 <Check className="w-3.5 h-3.5 text-[#10B981] shrink-0 mt-0.5" />
                               )}
-                              <span className={item.comingSoon ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'}>
+                              <span
+                                className={
+                                  item.comingSoon
+                                    ? 'text-[var(--text-secondary)]'
+                                    : 'text-[var(--text-primary)]'
+                                }
+                              >
                                 {item.text}
-                                {item.comingSoon && (
-                                  <span className="ml-1 text-[11px] italic text-[var(--text-secondary)]">Coming soon</span>
-                                )}
-                                {item.note && (
-                                  <span className="block text-[11px] italic text-[var(--text-secondary)]">{item.note}</span>
-                                )}
                               </span>
                             </li>
                           ))}
@@ -174,15 +249,15 @@ export function SubscriptionModal({
                       </div>
                       <button
                         type="button"
-                        disabled={activating !== null || isCurrent}
-                        onClick={() => handleActivate(cadence)}
-                        className={`w-full py-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 ${
+                        disabled={busyPlan !== null || isCurrent}
+                        onClick={() => handleCheckout(cadence)}
+                        className={`w-full py-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${
                           isCurrent
                             ? 'bg-[#10B981] text-white'
                             : 'bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A]'
                         }`}
                       >
-                        {activating === cadence && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        {busyPlan === cadence && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                         {isCurrent ? 'Current Active Plan' : meta.ctaLabel}
                       </button>
                     </div>
@@ -190,9 +265,14 @@ export function SubscriptionModal({
                 })}
               </div>
 
-              <p className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
-                Demo billing activation updates your Firestore subscription record immediately with zero real card charges.
+              <p className="flex items-start gap-1.5 text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#10B981] shrink-0 mt-0.5" />
+                <span>
+                  Payments are processed securely by Paystack. Plans activate only after server
+                  webhook verification of payment, amount, and currency. Plans do not auto-renew—you
+                  pay again when a plan ends. Full refund within 7 days of a first purchase, on
+                  request by email.
+                </span>
               </p>
             </>
           ) : (
