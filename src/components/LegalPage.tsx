@@ -6,17 +6,17 @@ export type LegalPageType = 'privacy' | 'terms';
 
 interface LegalPageProps {
   page: LegalPageType;
-  onNavigate: (target: '/' | '/privacy' | '/terms' | '/help' | '/login') => void;
+  onNavigate: (target: '/' | '/privacy' | '/terms' | '/help' | '/login' | '/feedback') => void;
 }
 
-const LAST_UPDATED = 'December 29, 2026';
+const LAST_UPDATED = 'December 30, 2026';
 
 export function LegalPage({ page, onNavigate }: LegalPageProps) {
   const isPrivacy = page === 'privacy';
 
   const handleLink = (
     e: React.MouseEvent<HTMLAnchorElement>,
-    target: '/' | '/privacy' | '/terms' | '/help' | '/login'
+    target: '/' | '/privacy' | '/terms' | '/help' | '/login' | '/feedback'
   ) => {
     e.preventDefault();
     onNavigate(target);
@@ -144,6 +144,12 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                   support request you submit (subject, category, message, email).
                 </li>
                 <li>
+                  <strong className="text-[var(--text-primary)]">Feedback submissions:</strong>{' '}
+                  If you use our Feedback form, we collect the feedback type (Suggestion, Problem,
+                  or Praise), star rating, your message, an optional email address if you choose to
+                  share one, and your account ID if you are signed in.
+                </li>
+                <li>
                   <strong className="text-[var(--text-primary)]">Browser preferences:</strong>{' '}
                   Local theme preference (light or dark mode) and Supabase session tokens stored by
                   your browser so you stay signed in.
@@ -166,6 +172,7 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 <li>Enforce plan entitlements and AI question quotas on the server.</li>
                 <li>Answer questions you ask in the AI Assistant using aggregated summary totals.</li>
                 <li>Respond to priority support requests and send account verification or reset emails.</li>
+                <li>Review user feedback to fix bugs, improve usability, and plan product updates.</li>
               </ul>
               <p>
                 We do not sell your personal or financial data to advertisers or data brokers.
@@ -178,9 +185,12 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               </h2>
               <p>
                 Core account, profile, wallet, subscription, financial transaction, tax assessment,
-                calendar, AI conversation, and export records are stored in{' '}
+                calendar, AI conversation, export, and feedback records are stored in{' '}
                 <strong className="text-[var(--text-primary)]">Supabase PostgreSQL</strong> with
                 Row Level Security (RLS) so each signed-in user can only access their own records.
+                Feedback submissions are locked down with RLS so users cannot read anyone
+                else&apos;s feedback; only authorized administrators can view and resolve them via
+                the admin console.
               </p>
               <p>
                 Priority support tickets and basic server audit events are currently held in
@@ -496,6 +506,9 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
             </a>
             <a href="/help" onClick={(e) => handleLink(e, '/help')} className="hover:text-[var(--text-primary)]">
               Help
+            </a>
+            <a href="/feedback" onClick={(e) => handleLink(e, '/feedback')} className="hover:text-[var(--text-primary)]">
+              Feedback
             </a>
           </div>
           <p>&copy; {new Date().getFullYear()} Noryva</p>

@@ -31,6 +31,8 @@ import type {
 // Code-split routes for minimal initial landing bundle
 const LazyHelpPage = lazy(() => import('@/src/components/HelpPage'));
 const LazyLegalPage = lazy(() => import('@/src/components/LegalPage'));
+const LazyFeedbackPage = lazy(() => import('@/src/components/FeedbackPage'));
+const LazyResourcesPage = lazy(() => import('@/src/components/ResourcesPage'));
 const LazyUserLoginPage = lazy(() => import('@/src/components/UserLoginPage'));
 const LazyAdminPanel = lazy(() =>
   import('@/src/components/admin/AdminPanel').then((m) => ({ default: m.AdminPanel }))
@@ -41,19 +43,25 @@ type RoutePath =
   | '/tax'
   | '/tax-calculator'
   | '/help'
+  | '/feedback'
+  | '/resources'
   | '/privacy'
   | '/terms'
   | '/login'
   | '/workspace'
   | '/admin'
+  | '/admin/feedback'
   | '/admin/login';
 
 function resolveRoute(): RoutePath {
   const path = window.location.pathname;
   if (path === '/admin/login' || path.startsWith('/admin/login/')) return '/admin/login';
+  if (path === '/admin/feedback' || path.startsWith('/admin/feedback/')) return '/admin/feedback';
   if (path === '/admin' || path.startsWith('/admin/')) return '/admin';
   if (path === '/privacy' || path.startsWith('/privacy/')) return '/privacy';
   if (path === '/terms' || path.startsWith('/terms/')) return '/terms';
+  if (path === '/feedback' || path.startsWith('/feedback/')) return '/feedback';
+  if (path === '/resources' || path.startsWith('/resources/')) return '/resources';
   if (path === '/login' || path.startsWith('/login/')) return '/login';
   if (path === '/help' || path.startsWith('/help/')) return '/help';
   if (path === '/workspace' || path.startsWith('/workspace/')) return '/workspace';
@@ -84,6 +92,7 @@ function NoryvaApp() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
   const [pendingPlan, setPendingPlan] = useState<PlanCadence | null>(null);
+  const [feedbackSource, setFeedbackSource] = useState<'footer' | 'dashboard' | 'web'>('web');
 
   const navigate = (target: RoutePath) => {
     if (window.location.pathname !== target) {
@@ -329,11 +338,14 @@ function NoryvaApp() {
     }
   };
 
-  // Isolated Admin Login & Dashboard route (/admin/login and /admin)
-  if (route === '/admin' || route === '/admin/login') {
+  // Isolated Admin Login & Dashboard route (/admin/login, /admin, and /admin/feedback)
+  if (route === '/admin' || route === '/admin/login' || route === '/admin/feedback') {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <LazyAdminPanel onBackToSite={() => navigate('/')} />
+        <LazyAdminPanel
+          initialTab={route === '/admin/feedback' ? 'feedback' : 'overview'}
+          onBackToSite={() => navigate('/')}
+        />
       </Suspense>
     );
   }
@@ -344,7 +356,43 @@ function NoryvaApp() {
       <Suspense fallback={<RouteFallback />}>
         <LazyLegalPage
           page={route === '/privacy' ? 'privacy' : 'terms'}
-          onNavigate={(target) => navigate(target)}
+          onNavigate={(target) => {
+            if (target === '/feedback') setFeedbackSource('footer');
+            navigate(target);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // Feedback page (/feedback — accessible directly with or without logging in)
+  if (route === '/feedback') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyFeedbackPage
+          isAuthenticated={Boolean(authUser && profile)}
+          defaultEmail={profile?.email || authUser?.email || ''}
+          source={feedbackSource}
+          onBackHome={() => navigate('/')}
+          onOpenWorkspace={() => navigate(authUser && profile ? '/workspace' : '/login')}
+          onOpenPrivacy={() => navigate('/privacy')}
+          onOpenTerms={() => navigate('/terms')}
+        />
+      </Suspense>
+    );
+  }
+
+  // Draft Resources page (/resources — preview for owner review before public linking)
+  if (route === '/resources') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyResourcesPage
+          onBackHome={() => navigate('/')}
+          onOpenLogin={() => navigate(authUser && profile ? '/workspace' : '/login')}
+          onOpenFeedback={() => {
+            setFeedbackSource('web');
+            navigate('/feedback');
+          }}
         />
       </Suspense>
     );
@@ -378,6 +426,10 @@ function NoryvaApp() {
           onSignOut={handleSignOut}
           onGoHome={() => navigate('/')}
           onGoHelp={() => navigate('/help')}
+          onGoFeedback={() => {
+            setFeedbackSource('dashboard');
+            navigate('/feedback');
+          }}
         />
       );
     }
@@ -450,6 +502,10 @@ function NoryvaApp() {
         onSignOut={handleSignOut}
         onGoHome={() => navigate('/')}
         onGoHelp={() => navigate('/help')}
+        onGoFeedback={() => {
+          setFeedbackSource('dashboard');
+          navigate('/feedback');
+        }}
       />
     );
   }
@@ -471,6 +527,10 @@ function NoryvaApp() {
       onOpenAdminLogin={() => navigate('/admin/login')}
       onOpenPrivacy={() => navigate('/privacy')}
       onOpenTerms={() => navigate('/terms')}
+      onOpenFeedback={() => {
+        setFeedbackSource('footer');
+        navigate('/feedback');
+      }}
       onSelectPlan={handleSelectPlanFromMarketing}
     />
   );

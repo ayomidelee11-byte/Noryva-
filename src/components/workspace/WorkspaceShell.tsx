@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareHeart,
   MessageSquareText,
   PlayCircle,
   X,
@@ -97,6 +98,7 @@ interface WorkspaceShellProps {
   onSignOut: () => void;
   onGoHome: () => void;
   onGoHelp: () => void;
+  onGoFeedback: () => void;
 }
 
 const AVATAR_FALLBACK = '/src/assets/images/avatar_profile_maya.webp';
@@ -113,6 +115,7 @@ export function WorkspaceShell({
   onSignOut,
   onGoHome,
   onGoHelp,
+  onGoFeedback,
 }: WorkspaceShellProps) {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -924,6 +927,17 @@ export function WorkspaceShell({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => {
+            setMobileNavOpen(false);
+            onGoFeedback();
+          }}
+          className="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-sm transition-colors cursor-pointer text-[var(--text-secondary)] hover:bg-[var(--bg-panel-subtle)] hover:text-[var(--text-primary)] font-semibold"
+        >
+          <MessageSquareHeart className="w-4 h-4 shrink-0" />
+          <span className="truncate">Feedback</span>
+        </button>
       </nav>
 
       {/* Subscription / Credit Wallet Badge */}

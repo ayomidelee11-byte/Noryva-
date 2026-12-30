@@ -31,11 +31,28 @@ interface AuditUserRecord {
 
 interface AuditLogEntry {
   id: string;
-  type: 'ai_query' | 'export' | 'credit_grant' | 'subscription' | 'rule_update';
+  type: 'ai_query' | 'export' | 'credit_grant' | 'subscription' | 'rule_update' | 'feedback';
   userId: string;
   detail: string;
   meta: string;
   createdAt: string;
+}
+
+type FeedbackType = 'Suggestion' | 'Problem' | 'Praise';
+type FeedbackStatus = 'open' | 'resolved';
+
+interface FeedbackRecord {
+  id: string;
+  userId: string | null;
+  type: FeedbackType;
+  rating: number;
+  message: string;
+  email: string | null;
+  status: FeedbackStatus;
+  source: string;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
 }
 
 const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
@@ -217,6 +234,8 @@ const taxRules: TaxRuleRecord[] = [
 
 const directoryUsers = new Map<string, AuditUserRecord>();
 const auditLogs: AuditLogEntry[] = [];
+const feedbackStore: FeedbackRecord[] = [];
+const feedbackRateLimits = new Map<string, { count: number; resetAt: number }>();
 const exportCounts = { CSV: 0, PDF: 0, PNG: 0 };
 let totalAiQueries = 0;
 
@@ -912,6 +931,43 @@ function checkRateLimit(key: string): boolean {
   }
   entry.count += 1;
   return true;
+}
+
+const FEEDBACK_RATE_LIMIT_MAX = 5;
+const FEEDBACK_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+
+function checkFeedbackRateLimit(key: string): boolean {
+  const now = Date.now();
+  const entry = feedbackRateLimits.get(key);
+  if (!entry || now > entry.resetAt) {
+    feedbackRateLimits.set(key, { count: 1, resetAt: now + FEEDBACK_RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= FEEDBACK_RATE_LIMIT_MAX) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+function mapSupabaseFeedbackRow(r: Record<string, unknown>): FeedbackRecord {
+  const rawType = String(r.type || 'Suggestion');
+  const type: FeedbackType =
+    rawType === 'Problem' || rawType === 'Praise' ? rawType : 'Suggestion';
+  const status: FeedbackStatus = r.status === 'resolved' ? 'resolved' : 'open';
+  return {
+    id: String(r.id),
+    userId: r.user_id ? String(r.user_id) : null,
+    type,
+    rating: Math.min(5, Math.max(1, Number(r.rating) || 5)),
+    message: String(r.message || ''),
+    email: r.email ? String(r.email) : null,
+    status,
+    source: String(r.source || 'web'),
+    createdAt: String(r.created_at || new Date().toISOString()),
+    resolvedAt: r.resolved_at ? String(r.resolved_at) : null,
+    resolvedBy: r.resolved_by ? String(r.resolved_by) : null,
+  };
 }
 
 function hashPassword(password: string, salt?: string): { salt: string; hash: string } {
@@ -2429,6 +2485,255 @@ export function createApiApp(): express.Express {
       meta: rule.countryCode,
     });
     res.json({ rule });
+  });
+
+  // Public/authenticated feedback submission with honeypot, timing, and rate-limit spam protection
+  app.post('/api/feedback', async (req, res) => {
+    const clientIp =
+      String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+      req.socket.remoteAddress ||
+      'unknown';
+
+    // Honeypot check: bots fill hidden fields; respond smoothly without storing spam
+    const honeypot = cleanText(req.body?.website, 120);
+    if (honeypot) {
+      res.status(201).json({
+        ok: true,
+        id: 'received',
+        message: 'Thank you for your feedback!',
+      });
+      return;
+    }
+
+    // Timing check: automated submissions faster than 2 seconds are rejected
+    const formStartedAt = Number(req.body?.formStartedAt);
+    if (!Number.isFinite(formStartedAt) || Date.now() - formStartedAt < 1800) {
+      res.status(400).json({
+        error: 'Please take a moment to review your message before submitting.',
+      });
+      return;
+    }
+
+    if (!checkFeedbackRateLimit(`fb:${clientIp}`)) {
+      res.status(429).json({
+        error: 'Too many feedback submissions from this connection. Please try again in 15 minutes.',
+      });
+      return;
+    }
+
+    const rawType = cleanText(req.body?.type, 24);
+    const type: FeedbackType | null =
+      rawType === 'Suggestion' || rawType === 'Problem' || rawType === 'Praise'
+        ? rawType
+        : null;
+    if (!type) {
+      res.status(400).json({ error: 'Please choose Suggestion, Problem, or Praise.' });
+      return;
+    }
+
+    const rating = Number(req.body?.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      res.status(400).json({ error: 'Please choose a star rating from 1 to 5.' });
+      return;
+    }
+
+    const message = cleanText(req.body?.message, 2000);
+    if (message.length < 10) {
+      res.status(400).json({ error: 'Please write at least 10 characters so we can act on your feedback.' });
+      return;
+    }
+
+    const rawEmail = cleanText(req.body?.email, 160).toLowerCase();
+    if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      res.status(400).json({ error: 'Please enter a valid email address or leave it blank.' });
+      return;
+    }
+
+    const source = cleanText(req.body?.source, 32) || 'web';
+    const caller = await fetchAuthenticatedSupabaseUser(req).catch(() => null);
+    const userId = caller?.userId || null;
+    const email = rawEmail || null;
+    const nowIso = new Date().toISOString();
+
+    const sb = getSupabaseAdmin();
+    if (sb) {
+      const { data, error } = await sb
+        .from('feedback')
+        .insert({
+          user_id: userId,
+          type,
+          rating,
+          message,
+          email,
+          status: 'open',
+          source,
+        })
+        .select('id, created_at')
+        .maybeSingle();
+
+      if (!error && data) {
+        appendAuditLog({
+          type: 'feedback',
+          userId: userId || 'guest',
+          detail: `New ${type.toLowerCase()} feedback (${rating}/5)`,
+          meta: source,
+        });
+        res.status(201).json({
+          ok: true,
+          id: String(data.id),
+          createdAt: String(data.created_at || nowIso),
+          storedIn: 'supabase',
+          message: 'Thank you for your feedback! We read every note to improve Noryva.',
+        });
+        return;
+      }
+
+      // If table has not been created yet, inform clearly in production or fall back cleanly in preview
+      if (error) {
+        const missingTable =
+          error.code === '42P01' ||
+          error.code === 'PGRST205' ||
+          /relation .*feedback.* does not exist/i.test(error.message || '');
+        if (!missingTable) {
+          res.status(500).json({ error: 'Could not save your feedback right now. Please try again.' });
+          return;
+        }
+      }
+    }
+
+    const record: FeedbackRecord = {
+      id: `fb_${crypto.randomBytes(6).toString('hex')}`,
+      userId,
+      type,
+      rating,
+      message,
+      email,
+      status: 'open',
+      source,
+      createdAt: nowIso,
+      resolvedAt: null,
+      resolvedBy: null,
+    };
+    feedbackStore.unshift(record);
+    if (feedbackStore.length > 500) feedbackStore.length = 500;
+    appendAuditLog({
+      type: 'feedback',
+      userId: userId || 'guest',
+      detail: `New ${type.toLowerCase()} feedback (${rating}/5)`,
+      meta: source,
+    });
+    res.status(201).json({
+      ok: true,
+      id: record.id,
+      createdAt: record.createdAt,
+      storedIn: 'memory_fallback',
+      message: 'Thank you for your feedback! We read every note to improve Noryva.',
+    });
+  });
+
+  // Admin-only: list all feedback entries
+  app.get('/api/admin/feedback', requireAdminAuth, async (req, res) => {
+    const statusFilter = cleanText(req.query.status, 16).toLowerCase();
+    const validFilter = statusFilter === 'open' || statusFilter === 'resolved' ? statusFilter : 'all';
+
+    const sb = getSupabaseAdmin();
+    let rows: FeedbackRecord[] = [];
+    let storage: 'supabase' | 'memory' = 'memory';
+
+    if (sb) {
+      const query = sb
+        .from('feedback')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(300);
+      const { data, error } = await query;
+      if (!error && Array.isArray(data)) {
+        rows = data.map((r) => mapSupabaseFeedbackRow(r as Record<string, unknown>));
+        storage = 'supabase';
+      } else {
+        rows = [...feedbackStore];
+      }
+    } else {
+      rows = [...feedbackStore];
+    }
+
+    const openCount = rows.filter((r) => r.status === 'open').length;
+    const resolvedCount = rows.filter((r) => r.status === 'resolved').length;
+    const avgRating =
+      rows.length > 0
+        ? Math.round((rows.reduce((sum, r) => sum + r.rating, 0) / rows.length) * 10) / 10
+        : 0;
+
+    const filtered = validFilter === 'all' ? rows : rows.filter((r) => r.status === validFilter);
+    res.json({
+      feedback: filtered,
+      counts: { total: rows.length, open: openCount, resolved: resolvedCount, avgRating },
+      storage,
+    });
+  });
+
+  // Admin-only: mark feedback resolved or reopen
+  app.patch('/api/admin/feedback/:id', requireAdminAuth, async (req, res) => {
+    const feedbackId = cleanText(req.params.id, 64);
+    if (!feedbackId) {
+      res.status(400).json({ error: 'Feedback ID is required.' });
+      return;
+    }
+    const rawStatus = cleanText(req.body?.status, 16).toLowerCase();
+    if (rawStatus !== 'resolved' && rawStatus !== 'open') {
+      res.status(400).json({ error: 'Status must be open or resolved.' });
+      return;
+    }
+    const nextStatus: FeedbackStatus = rawStatus;
+    const nowIso = new Date().toISOString();
+
+    const sb = getSupabaseAdmin();
+    if (sb && !feedbackId.startsWith('fb_')) {
+      const { data, error } = await sb
+        .from('feedback')
+        .update({
+          status: nextStatus,
+          resolved_at: nextStatus === 'resolved' ? nowIso : null,
+          resolved_by: nextStatus === 'resolved' ? 'admin' : null,
+        })
+        .eq('id', feedbackId)
+        .select('*')
+        .maybeSingle();
+
+      if (error) {
+        res.status(500).json({ error: 'Failed to update feedback status.' });
+        return;
+      }
+      if (!data) {
+        res.status(404).json({ error: 'Feedback entry not found.' });
+        return;
+      }
+      const mapped = mapSupabaseFeedbackRow(data as Record<string, unknown>);
+      appendAuditLog({
+        type: 'feedback',
+        userId: 'admin',
+        detail: `Marked feedback ${mapped.id.slice(0, 8)} as ${nextStatus}`,
+        meta: mapped.type,
+      });
+      res.json({ item: mapped });
+      return;
+    }
+
+    const item = feedbackStore.find((r) => r.id === feedbackId);
+    if (!item) {
+      res.status(404).json({ error: 'Feedback entry not found.' });
+      return;
+    }
+    item.status = nextStatus;
+    item.resolvedAt = nextStatus === 'resolved' ? nowIso : null;
+    item.resolvedBy = nextStatus === 'resolved' ? 'admin' : null;
+    appendAuditLog({
+      type: 'feedback',
+      userId: 'admin',
+      detail: `Marked feedback ${item.id.slice(0, 8)} as ${nextStatus}`,
+      meta: item.type,
+    });
+    res.json({ item });
   });
 
   app.get('/api/admin/logs', requireAdminAuth, (_req, res) => {

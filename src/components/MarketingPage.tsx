@@ -12,6 +12,7 @@ import {
   Lock,
   Mail,
   Menu,
+  MessageSquareText,
   Minus,
   Play,
   PlayCircle,
@@ -24,6 +25,7 @@ import { BrandMark } from '@/src/components/BrandMark';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
 import { FloatingAiFab } from '@/src/components/FloatingAiFab';
 import { FadeUpOnScroll } from '@/src/components/motion/MotionPrimitives';
+import { DashboardSnapshotSection } from '@/src/components/DashboardSnapshotSection';
 import { PLAN_PRICING, type PlanCadence } from '@/src/types';
 import { COMPARISON_ROWS, PLAN_CARD_META, PLAN_ORDER } from '@/src/lib/planLimits';
 import type { CalculatorCountryCode } from '@/src/lib/taxProfiles';
@@ -41,6 +43,7 @@ interface MarketingPageProps {
   onOpenAdminLogin: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
+  onOpenFeedback: () => void;
   onSelectPlan: (cadence: PlanCadence) => void;
 }
 
@@ -120,6 +123,7 @@ export function MarketingPage({
   onOpenAdminLogin,
   onOpenPrivacy,
   onOpenTerms,
+  onOpenFeedback,
   onSelectPlan,
 }: MarketingPageProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -451,7 +455,77 @@ export function MarketingPage({
             </div>
           </FadeUpOnScroll>
         </div>
+
+        {/* Four Feature Cards with Icon, One Short Line & Learn More Link */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-8">
+          {[
+            {
+              icon: Wallet,
+              title: 'Income & expenses',
+              line: 'Track multi-currency inflows and costs with categories and deductibility tags.',
+              action: () => (isAuthenticated ? onOpenWorkspace() : onOpenLogin()),
+              href: isAuthenticated ? '/workspace' : '/login',
+            },
+            {
+              icon: Calculator,
+              title: 'Tax calculator',
+              line: 'Generate estimates using Nigeria rules by default or switch supported countries.',
+              action: () => {
+                const el = document.getElementById('tax-analysis');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              },
+              href: '#tax-analysis',
+            },
+            {
+              icon: FileSpreadsheet,
+              title: 'Reports',
+              line: 'Export CSV, PDF, Excel, or PNG summaries tagged with tax year and currency.',
+              action: () => (isAuthenticated ? onOpenWorkspace() : onOpenLogin()),
+              href: isAuthenticated ? '/workspace' : '/login',
+            },
+            {
+              icon: MessageSquareText,
+              title: 'AI assistant',
+              line: 'Ask plain-language questions grounded in your saved totals and rule version.',
+              action: () => onOpenHelp(),
+              href: '/help',
+            },
+          ].map((card, idx) => {
+            const Icon = card.icon;
+            return (
+              <FadeUpOnScroll key={card.title} delayMs={idx * 55}>
+                <div className="noryva-card noryva-card-lift p-6 h-full flex flex-col justify-between gap-4">
+                  <div>
+                    <span className="w-10 h-10 rounded-2xl bg-[#CCFF33] text-[#111418] flex items-center justify-center mb-4">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <h3 className="font-display text-base font-extrabold text-[var(--text-primary)] mb-1.5">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                      {card.line}
+                    </p>
+                  </div>
+                  <a
+                    href={card.href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      card.action();
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] hover:underline underline-offset-4 w-fit"
+                  >
+                    Learn more
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </FadeUpOnScroll>
+            );
+          })}
+        </div>
       </section>
+
+      {/* Dashboard Screenshot Preview with Three Short Benefits */}
+      <DashboardSnapshotSection />
 
       {/* Band 3: "Why choose Noryva" — Lime Panel with Phone Preview & 4 Cards */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 w-full min-w-0">
@@ -572,6 +646,9 @@ export function MarketingPage({
           </h2>
           <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1.5">
             Starts on Nigeria (NGN ₦). Sign up to run 3 free tries (60 points, 20 points per completed calculation).
+          </p>
+          <p className="text-xs font-semibold text-[var(--text-secondary)] mt-2">
+            Estimates only: Tax results are illustrative guides, not professional tax or legal advice.
           </p>
         </div>
 
@@ -956,6 +1033,16 @@ export function MarketingPage({
                   className="hover:text-[var(--text-primary)] font-semibold"
                 >
                   Terms
+                </a>
+                <a
+                  href="/feedback"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenFeedback();
+                  }}
+                  className="hover:text-[var(--text-primary)] font-semibold"
+                >
+                  Feedback
                 </a>
               </div>
             </div>
