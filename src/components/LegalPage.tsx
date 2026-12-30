@@ -325,11 +325,11 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
 
             <section id="subscriptions-billing" className="space-y-3 scroll-mt-20">
               <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                1. Subscriptions, trial points &amp; billing
+                1. Subscriptions, 3 free tries &amp; billing
               </h2>
               <p>
-                New Noryva accounts start with <strong className="text-[var(--text-primary)]">60 free trial points</strong>{' '}
-                to explore the workspace. Paid plans are priced in USD as follows:
+                New Noryva accounts start with <strong className="text-[var(--text-primary)]">3 free tries (60 points total, 20 points per completed tax calculation)</strong>.
+                Viewing pages, saving records, and failed calculations do not use points. Once your 3 free tries are used, you can still log in and view saved records, while new calculations, AI questions, and exports require a paid plan. Paid plans are priced in USD as follows:
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li><strong className="text-[var(--text-primary)]">Weekly:</strong> $9 per week (20 AI questions per week, Nigeria calculator, PDF export).</li>

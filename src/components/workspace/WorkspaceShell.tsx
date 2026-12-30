@@ -48,7 +48,6 @@ import {
   saveAiMessageDoc,
   saveTaxAssessmentDoc,
   seedSampleFinancialWorkspace,
-  spendCreditsDoc,
   supabase,
   toggleCalendarItemDoc,
   updateExpenseDoc,
@@ -61,8 +60,11 @@ import {
 } from '@/src/lib/paystack';
 import { isSubscriptionActive } from '@/src/lib/planLimits';
 import {
-  CREDIT_COSTS,
+  getTrialTriesLeft,
   PLAN_PRICING,
+  TRIAL_COST_PER_TRY,
+  TRIAL_TOTAL_POINTS,
+  TRIAL_TOTAL_TRIES,
   type AiConversationMessage,
   type CalendarItem,
   type CreditLedgerEntry,
@@ -161,6 +163,30 @@ export function WorkspaceShell({
         setSavedAssessments(data.taxAssessments);
         setAiMessages(data.aiMessages);
         setExportEvents(data.exports);
+        // Hydrate authoritative per-account trial balance from the server
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          if (token && active) {
+            const trialRes = await fetch('/api/trial/status', {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            if (trialRes.ok) {
+              const tJson = await trialRes.json();
+              if (active && typeof tJson.balance === 'number') {
+                onWalletChange({
+                  userId: profile.uid,
+                  balance: tJson.balance,
+                  initialAllocation: Number(tJson.initialAllocation) || TRIAL_TOTAL_POINTS,
+                  totalSpent: Number(tJson.totalSpent) || 0,
+                  updatedAt: String(tJson.updatedAt || new Date().toISOString()),
+                });
+              }
+            }
+          }
+        } catch {
+          // Keep Supabase-loaded wallet if trial endpoint is unreachable
+        }
         if (supaRules.length > 0) {
           setLiveRules(supaRules);
         } else {
@@ -255,6 +281,9 @@ export function WorkspaceShell({
   }, [onSubscriptionChange]);
 
   const isSubscribed = isSubscriptionActive(subscription);
+  const triesLeft = getTrialTriesLeft(wallet.balance);
+  const trialExhausted = !isSubscribed && triesLeft === 0;
+  const trialHeaderLabel = `${triesLeft} of ${TRIAL_TOTAL_TRIES} free ${triesLeft === 1 ? 'try' : 'tries'} left (${wallet.balance} points)`;
 
   // Tax calculations in jurisdiction currency
   const activeRule = TAX_RULES[profile.countryCode] || TAX_RULES.US;
@@ -314,6 +343,18 @@ export function WorkspaceShell({
       });
       if (res.ok) return true;
       const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.code === 'TRIAL_EXHAUSTED') {
+        onWalletChange({
+          ...wallet,
+          balance: Number(data.balance) || 0,
+        });
+        setUpgradePrompt({
+          featureLabel: data.featureLabel || 'this feature',
+          message: "You've used your 3 free tries. Choose a plan to continue.",
+          requiredPlan: 'weekly',
+        });
+        return false;
+      }
       if (res.status === 403 && data.code === 'UPGRADE_REQUIRED') {
         const reqPlan: PlanCadence =
           data.requiredPlan === 'weekly' ||
@@ -335,24 +376,77 @@ export function WorkspaceShell({
     }
   };
 
-  const chargeCreditsIfNeeded = async (
-    feature: 'ai_assistant' | 'tax_estimate' | 'export_pdf' | 'export_png',
-    reason: string
-  ): Promise<boolean> => {
-    if (isSubscribed) return true;
-    const cost = CREDIT_COSTS[feature];
-    if (wallet.balance < cost) {
+  // Only completed tax calculations consume 1 free try (20 points), enforced on the server.
+  // Viewing pages, saving records, and failed calculations never consume points.
+  const handleRunTaxCalculation = async (): Promise<boolean> => {
+    if (!Number.isFinite(taxEstimate.estimatedTax)) {
+      showToast('Tax calculation failed. No free try was used.');
+      return false;
+    }
+    if (isSubscribed) {
+      showToast(`Tax calculation completed (${taxEstimate.ruleVersion}).`);
+      return true;
+    }
+    if (trialExhausted) {
       setUpgradePrompt({
-        featureLabel: reason,
-        message: 'Your 60 free trial points have been used. Choose a plan to keep using Noryva.',
+        featureLabel: 'tax calculations',
+        message: "You've used your 3 free tries. Choose a plan to continue.",
         requiredPlan: 'weekly',
       });
       return false;
     }
-    const { wallet: nextWallet, entry } = await spendCreditsDoc(profile.uid, wallet, cost, feature, reason);
-    onWalletChange(nextWallet);
-    setCreditLedger((prev) => [entry, ...prev]);
-    return true;
+
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/trial/consume', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          calculationStatus: 'completed',
+          label: `${taxEstimate.countryCode} ${taxEstimate.taxYear}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 403 && data.code === 'TRIAL_EXHAUSTED') {
+          onWalletChange({
+            ...wallet,
+            balance: Number(data.balance) || 0,
+            totalSpent: Number(data.totalSpent) || wallet.totalSpent,
+          });
+          setUpgradePrompt({
+            featureLabel: 'tax calculations',
+            message: "You've used your 3 free tries. Choose a plan to continue.",
+            requiredPlan: 'weekly',
+          });
+          return false;
+        }
+        showToast(data.error || 'Calculation could not be recorded. No free try was used.');
+        return false;
+      }
+
+      if (typeof data.balance === 'number') {
+        onWalletChange({
+          ...wallet,
+          balance: data.balance,
+          totalSpent: Number(data.totalSpent) || wallet.totalSpent + (data.charged ? TRIAL_COST_PER_TRY : 0),
+          updatedAt: String(data.updatedAt || new Date().toISOString()),
+        });
+      }
+      if (data.entry) {
+        setCreditLedger((prev) => [data.entry, ...prev]);
+      }
+      const remaining = Number(data.triesLeft);
+      if (remaining === 0) {
+        showToast("You've used your 3 free tries. Choose a plan to continue.");
+      } else {
+        showToast(`Tax calculation complete. ${remaining} of ${TRIAL_TOTAL_TRIES} free ${remaining === 1 ? 'try' : 'tries'} left.`);
+      }
+      return true;
+    } catch {
+      showToast('Network error during calculation. No free try was used.');
+      return false;
+    }
   };
 
   const recordExport = async (format: 'CSV' | 'PDF' | 'PNG', scope: string, recordCount: number) => {
@@ -387,8 +481,6 @@ export function WorkspaceShell({
     if (!dashboardRef.current) return;
     const serverAllowed = await checkServerEntitlement('export_png');
     if (!serverAllowed) return;
-    const allowed = await chargeCreditsIfNeeded('export_png', 'Dashboard PNG snapshot export');
-    if (!allowed) return;
     setExportBusy('PNG');
     try {
       await exportDashboardPng({ targetElement: dashboardRef.current });
@@ -404,8 +496,6 @@ export function WorkspaceShell({
   const handleExportPdf = async () => {
     const serverAllowed = await checkServerEntitlement('export_pdf');
     if (!serverAllowed) return;
-    const allowed = await chargeCreditsIfNeeded('export_pdf', 'Summary PDF report export');
-    if (!allowed) return;
     setExportBusy('PDF');
     try {
       const rc = profile.defaultCurrency;
@@ -633,9 +723,8 @@ export function WorkspaceShell({
     showToast('Sample financial ledger loaded.');
   };
 
+  // Saving records never uses free trial points
   const handleSaveAssessment = async () => {
-    const allowed = await chargeCreditsIfNeeded('tax_estimate', `Saved tax snapshot (${taxEstimate.ruleVersion})`);
-    if (!allowed) return;
     const saved = await saveTaxAssessmentDoc(profile.uid, {
       countryCode: taxEstimate.countryCode,
       taxYear: taxEstimate.taxYear,
@@ -650,15 +739,15 @@ export function WorkspaceShell({
       completeness,
     });
     setSavedAssessments((prev) => [saved, ...prev]);
-    showToast(`Assessment saved (${taxEstimate.ruleVersion}).`);
+    showToast(`Assessment saved (${taxEstimate.ruleVersion}). No points used.`);
   };
 
   const handleSendAiQuestion = async (question: string) => {
-    if (!isSubscribed && wallet.balance < CREDIT_COSTS.ai_assistant) {
+    if (trialExhausted) {
       setAiOpen(false);
       setUpgradePrompt({
         featureLabel: 'AI assistant questions',
-        message: 'Your 60 free trial points have been used. Choose a plan to keep asking questions.',
+        message: "You've used your 3 free tries. Choose a plan to continue.",
         requiredPlan: 'weekly',
       });
       return;
@@ -718,6 +807,19 @@ export function WorkspaceShell({
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 403 && data.code === 'TRIAL_EXHAUSTED') {
+        onWalletChange({
+          ...wallet,
+          balance: Number(data.balance) || 0,
+        });
+        setAiOpen(false);
+        setUpgradePrompt({
+          featureLabel: 'AI assistant questions',
+          message: "You've used your 3 free tries. Choose a plan to continue.",
+          requiredPlan: 'weekly',
+        });
+        return;
+      }
       if (res.status === 429 && data.code === 'QUOTA_EXCEEDED') {
         const reqPlan: PlanCadence =
           data.requiredPlan === 'weekly' ||
@@ -742,25 +844,13 @@ export function WorkspaceShell({
       throw new Error(data.error || 'Assistant request failed.');
     }
 
-    if (!isSubscribed) {
-      const { wallet: nextWallet, entry } = await spendCreditsDoc(
-        profile.uid,
-        wallet,
-        CREDIT_COSTS.ai_assistant,
-        'ai_assistant',
-        'Guided AI assistant query'
-      );
-      onWalletChange(nextWallet);
-      setCreditLedger((prev) => [entry, ...prev]);
-    }
-
     const userMsg = await saveAiMessageDoc(profile.uid, { role: 'user', content: question });
     const assistantMsg = await saveAiMessageDoc(profile.uid, {
       role: 'assistant',
       content: data.reply,
       recordsUsedCount: data.recordsUsedCount,
       ruleVersion: data.ruleVersion,
-      creditCharged: isSubscribed ? 0 : CREDIT_COSTS.ai_assistant,
+      creditCharged: 0,
     });
     setAiMessages((prev) => [...prev, userMsg, assistantMsg]);
   };
@@ -838,7 +928,7 @@ export function WorkspaceShell({
           <div className="flex items-center justify-between text-xs mb-1">
             <span className="inline-flex items-center gap-1.5 font-semibold text-white">
               <Coins className="w-3.5 h-3.5 text-[#FCD34D]" />
-              {isSubscribed ? 'All-Access Active' : `${wallet.balance} / ${wallet.initialAllocation} Trial Points`}
+              {isSubscribed ? 'Plan Active' : trialHeaderLabel}
             </span>
           </div>
           {isSubscribed && subscription ? (
@@ -849,11 +939,15 @@ export function WorkspaceShell({
             <div className="space-y-1.5 mt-1.5">
               <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full ${wallet.balance === 0 ? 'bg-[#DC2626]' : 'bg-[#3478F6]'}`}
-                  style={{ width: `${Math.min(100, (wallet.balance / wallet.initialAllocation) * 100)}%` }}
+                  className={`h-full rounded-full ${
+                    triesLeft === 0 ? 'bg-[#DC2626]' : triesLeft === 1 ? 'bg-[#EAB308]' : 'bg-[#3478F6]'
+                  }`}
+                  style={{ width: `${Math.min(100, (triesLeft / TRIAL_TOTAL_TRIES) * 100)}%` }}
                 />
               </div>
-              <p className="text-[11px] text-[#93B8FA]">View ledger or upgrade plan</p>
+              <p className="text-[11px] text-[#93B8FA]">
+                {triesLeft === 0 ? 'View plans to continue' : '20 pts per completed tax calculation'}
+              </p>
             </div>
           )}
         </button>
@@ -922,26 +1016,55 @@ export function WorkspaceShell({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Desktop Utility Bar with Demo Video Icon & Theme Toggle */}
-        <div className="hidden lg:flex items-center justify-end gap-3 px-8 pt-4" data-export-ignore="true">
-          <button
-            type="button"
-            onClick={() => setDemoOpen(true)}
-            title="Watch Demo Walkthrough"
-            aria-label="Watch Demo Walkthrough"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-xs font-medium text-[var(--text-secondary)] hover:text-[#EAB308] hover:border-[#EAB308] transition-colors cursor-pointer"
-          >
-            <PlayCircle className="w-3.5 h-3.5" />
-            Demo
-          </button>
-          <button
-            type="button"
-            onClick={onGoHelp}
-            className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-          >
-            Help &amp; Guides
-          </button>
-          <ThemeToggle />
+        {/* Desktop Utility Bar with Free Tries Balance, Demo Video Icon & Theme Toggle */}
+        <div className="hidden lg:flex items-center justify-between gap-3 px-8 pt-4" data-export-ignore="true">
+          <div>
+            {isSubscribed && subscription ? (
+              <button
+                type="button"
+                onClick={() => setSubModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#10B981]/35 bg-[#10B981]/10 text-xs font-semibold text-[#047857] dark:text-[#6EE7B7] cursor-pointer"
+              >
+                <Coins className="w-3.5 h-3.5" />
+                {PLAN_PRICING[subscription.planCadence].label} plan active
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSubModalOpen(true)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tabular-nums cursor-pointer ${
+                  triesLeft === 0
+                    ? 'border-[#DC2626]/40 bg-[#DC2626]/10 text-[#B91C1C] dark:text-[#FCA5A5]'
+                    : triesLeft === 1
+                      ? 'border-[#EAB308]/60 bg-[#EAB308]/15 text-[#92400E] dark:text-[#FDE68A]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)]'
+                }`}
+              >
+                <Coins className="w-3.5 h-3.5 text-[#CA8A04] dark:text-[#EAB308]" />
+                {trialHeaderLabel}
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDemoOpen(true)}
+              title="Watch Demo Walkthrough"
+              aria-label="Watch Demo Walkthrough"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-xs font-medium text-[var(--text-secondary)] hover:text-[#EAB308] hover:border-[#EAB308] transition-colors cursor-pointer"
+            >
+              <PlayCircle className="w-3.5 h-3.5" />
+              Demo
+            </button>
+            <button
+              type="button"
+              onClick={onGoHelp}
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            >
+              Help &amp; Guides
+            </button>
+            <ThemeToggle />
+          </div>
         </div>
 
         {/* Mobile Header */}
@@ -969,14 +1092,50 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => setSubModalOpen(true)}
-              className="text-xs tabular-nums text-[#EAB308] font-semibold cursor-pointer"
+              className="text-[11px] tabular-nums text-[#EAB308] font-semibold cursor-pointer whitespace-nowrap"
             >
-              {isSubscribed ? 'PRO' : `${wallet.balance}p`}
+              {isSubscribed ? 'PRO' : `${triesLeft}/${TRIAL_TOTAL_TRIES} (${wallet.balance}p)`}
             </button>
           </div>
         </header>
 
         <main ref={dashboardRef} className="flex-1 p-5 sm:p-8 max-w-7xl w-full mx-auto">
+          {!loading && !isSubscribed && triesLeft === 1 && (
+            <div
+              data-export-ignore="true"
+              className="mb-5 p-4 rounded-xl bg-[#EAB308]/12 border border-[#EAB308]/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#92400E] dark:text-[#FDE68A]"
+            >
+              <span className="font-medium">
+                Warning: <strong>{trialHeaderLabel}</strong>. Your next completed tax calculation will use your final free try.
+              </span>
+              <button
+                type="button"
+                onClick={() => setSubModalOpen(true)}
+                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] shrink-0 cursor-pointer"
+              >
+                View plans
+              </button>
+            </div>
+          )}
+
+          {!loading && trialExhausted && (
+            <div
+              data-export-ignore="true"
+              className="mb-5 p-4 rounded-xl bg-[#DC2626]/10 border border-[#DC2626]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#991B1B] dark:text-[#FCA5A5]"
+            >
+              <span className="font-semibold">
+                You&apos;ve used your 3 free tries. Choose a plan to continue.
+              </span>
+              <button
+                type="button"
+                onClick={() => setSubModalOpen(true)}
+                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] shrink-0 cursor-pointer"
+              >
+                View plans
+              </button>
+            </div>
+          )}
+
           {loading ? (
             <div className="space-y-6 animate-pulse">
               <div className="h-8 w-56 bg-[var(--bg-panel-subtle)] rounded-lg" />
@@ -1063,6 +1222,11 @@ export function WorkspaceShell({
                   completeness={completeness}
                   liveRules={liveRules}
                   savedAssessments={savedAssessments}
+                  isSubscribed={isSubscribed}
+                  triesLeft={triesLeft}
+                  trialExhausted={trialExhausted}
+                  onRunTaxCalculation={handleRunTaxCalculation}
+                  onOpenPlans={() => setSubModalOpen(true)}
                   onUpdateProfile={handleUpdateProfile}
                   onSaveAssessment={handleSaveAssessment}
                   onNavigate={(tab) => setActiveTab(tab)}

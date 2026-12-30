@@ -9,7 +9,10 @@ import {
   PLAN_ORDER,
 } from '@/src/lib/planLimits';
 import {
+  getTrialTriesLeft,
   PLAN_PRICING,
+  TRIAL_COST_PER_TRY,
+  TRIAL_TOTAL_TRIES,
   type CreditLedgerEntry,
   type CreditWallet,
   type PlanCadence,
@@ -55,6 +58,7 @@ export function SubscriptionModal({
 
   const isSubscribed = isSubscriptionActive(subscription);
   const isExpired = isSubscriptionExpired(subscription);
+  const triesLeft = getTrialTriesLeft(wallet.balance);
 
   const handleCheckout = async (cadence: PlanCadence) => {
     setBusyPlan(cadence);
@@ -77,13 +81,13 @@ export function SubscriptionModal({
       <div className="bg-[var(--bg-panel)] rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-[var(--border-hairline)] shadow-2xl overflow-hidden">
         <div className="bg-[#101E32] dark:bg-[#0B0F14] text-white px-6 py-5 flex items-center justify-between shrink-0 border-b border-white/10">
           <div>
-            <h2 className="font-display text-lg font-bold">Subscription &amp; Trial Points</h2>
+            <h2 className="font-display text-lg font-bold">Subscription &amp; Free Tries</h2>
             <p className="text-xs text-[#CBD5E1] mt-0.5">
               {isSubscribed && subscription
                 ? `Active · ${PLAN_PRICING[subscription.planCadence].label} · Expires ${formatDateShort(subscription.renewalDate.slice(0, 10))}`
                 : isExpired && subscription
                   ? `${PLAN_PRICING[subscription.planCadence].label} expired on ${formatDateShort(subscription.renewalDate.slice(0, 10))}`
-                  : `${wallet.balance} / ${wallet.initialAllocation} Trial Points remaining`}
+                  : `${triesLeft} of ${TRIAL_TOTAL_TRIES} free ${triesLeft === 1 ? 'try' : 'tries'} left (${wallet.balance} points)`}
             </p>
           </div>
           <button
@@ -130,10 +134,9 @@ export function SubscriptionModal({
             </div>
           )}
 
-          {!isSubscribed && !isExpired && wallet.balance === 0 && (
+          {!isSubscribed && !isExpired && triesLeft === 0 && (
             <div className="p-4 rounded-xl bg-[#EAB308]/10 border border-[#EAB308]/35 text-xs text-[#92400E] dark:text-[#FDE68A]">
-              Your 60 free trial points have been used. Choose any plan below to continue via
-              Paystack checkout.
+              You&apos;ve used your 3 free tries. Choose a plan to continue.
             </div>
           )}
 
@@ -281,10 +284,10 @@ export function SubscriptionModal({
                 <Coins className="w-5 h-5 text-[#EAB308] shrink-0" />
                 <div>
                   <p className="font-semibold text-[var(--text-primary)] tabular-nums">
-                    Current balance: {wallet.balance} points · Total spent: {wallet.totalSpent} points
+                    {triesLeft} of {TRIAL_TOTAL_TRIES} free {triesLeft === 1 ? 'try' : 'tries'} left ({wallet.balance} points) · Total spent: {wallet.totalSpent} points
                   </p>
                   <p className="text-[var(--text-secondary)] mt-0.5">
-                    AI question: 2 pts · Tax snapshot: 5 pts · PDF export: 3 pts · PNG capture: 2 pts · CSV export: Free
+                    1 free try = {TRIAL_COST_PER_TRY} points per completed tax calculation · Viewing pages, saving records, and failed calculations use 0 points.
                   </p>
                 </div>
               </div>

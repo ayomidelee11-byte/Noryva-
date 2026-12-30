@@ -101,11 +101,11 @@ const DEMO_VOICEOVER_SCRIPTS: Record<string, string> = {
   exports:
     'When your numbers are ready, export them in the format your accountant or client prefers. Download Excel workbooks, CSV ledgers, clean PDF summaries, or shareable PNG snapshots—each tagged with your jurisdiction, currency, tax year, and estimate notice.',
   subscription:
-    'Every new account begins with sixty free trial points so you can explore with confidence. Whenever you are ready for unlimited access, open your wallet badge to choose Weekly, Monthly, Quarterly, or Yearly billing—saving up to thirty-one percent on annual plans.',
+    'Every new account begins with three free tries—sixty points total, twenty points per completed tax calculation. Whenever you are ready for ongoing access, open your balance badge to choose Weekly, Monthly, Quarterly, or Yearly billing—saving up to thirty-one percent on annual plans.',
   assistant:
     'Finally, tap the floating assistant icon from anywhere in Noryva. Ask plain-language questions about your cash flow, deductions, or tax estimate. Every response stays strictly grounded in your workspace records and active rule version—never inventing tax rates.',
   recap:
-    'You are all set to take control of your finances with Noryva. Start your sixty-point free trial today, and replay this walkthrough anytime using the video icon in your navigation bar.',
+    'You are all set to take control of your finances with Noryva. Start your three free tries today, and replay this walkthrough anytime using the video icon in your navigation bar.',
 };
 
 const demoVoiceoverCache = new Map<string, Buffer>();
@@ -247,7 +247,7 @@ const SERVER_PLAN_ENTITLEMENTS: Record<ServerPlanTier, ServerPlanEntitlement> = 
     tier: 'trial',
     label: 'Free Trial',
     aiLimit: 30,
-    aiPeriodLabel: '60 trial points',
+    aiPeriodLabel: '3 free tries',
     spreadsheet: false,
     advancedGraphs: false,
     quarterlyReport: false,
@@ -336,6 +336,213 @@ const supportTickets: SupportTicketRecord[] = [];
 
 const VALID_PAID_PLANS = new Set<PaidPlanCadence>(['weekly', 'monthly', 'quarterly', 'yearly']);
 const aiUsageCounters = new Map<string, number>();
+
+const SERVER_TRIAL_TOTAL_POINTS = 60;
+const SERVER_TRIAL_COST_PER_TRY = 20;
+const SERVER_TRIAL_TOTAL_TRIES = 3;
+const TRIAL_EXHAUSTED_MESSAGE = "You've used your 3 free tries. Choose a plan to continue.";
+
+interface ServerTrialWallet {
+  balance: number;
+  initialAllocation: number;
+  totalSpent: number;
+  updatedAt: string;
+}
+
+const serverTrialWallets = new Map<string, ServerTrialWallet>();
+
+function computeTriesLeft(balance: number): number {
+  if (!Number.isFinite(balance) || balance <= 0) return 0;
+  return Math.max(0, Math.min(SERVER_TRIAL_TOTAL_TRIES, Math.floor(balance / SERVER_TRIAL_COST_PER_TRY)));
+}
+
+async function getServerTrialWallet(userId: string): Promise<ServerTrialWallet> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    try {
+      const { data: row, error } = await sb
+        .from('credit_wallets')
+        .select('balance,initial_allocation,total_spent,updated_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!error && row) {
+        return {
+          balance: Math.max(0, Number(row.balance) || 0),
+          initialAllocation: Number(row.initial_allocation) || SERVER_TRIAL_TOTAL_POINTS,
+          totalSpent: Math.max(0, Number(row.total_spent) || 0),
+          updatedAt: String(row.updated_at || new Date().toISOString()),
+        };
+      }
+      if (!error && !row) {
+        const nowIso = new Date().toISOString();
+        const { data: created } = await sb
+          .from('credit_wallets')
+          .upsert(
+            {
+              user_id: userId,
+              balance: SERVER_TRIAL_TOTAL_POINTS,
+              initial_allocation: SERVER_TRIAL_TOTAL_POINTS,
+              total_spent: 0,
+            },
+            { onConflict: 'user_id' }
+          )
+          .select('balance,initial_allocation,total_spent,updated_at')
+          .single();
+        if (created) {
+          try {
+            await sb.from('credit_ledger').insert({
+              user_id: userId,
+              delta: SERVER_TRIAL_TOTAL_POINTS,
+              reason: 'Welcome 3 free tries (60 points)',
+              feature: 'trial_grant',
+              balance_after: SERVER_TRIAL_TOTAL_POINTS,
+            });
+          } catch {
+            // Ignore duplicate ledger insert
+          }
+          return {
+            balance: Number(created.balance),
+            initialAllocation: Number(created.initial_allocation) || SERVER_TRIAL_TOTAL_POINTS,
+            totalSpent: Number(created.total_spent) || 0,
+            updatedAt: String(created.updated_at || nowIso),
+          };
+        }
+      }
+    } catch {
+      // Fallback to in-memory per-account store
+    }
+  }
+  const existing = serverTrialWallets.get(userId);
+  if (existing) return existing;
+  const fresh: ServerTrialWallet = {
+    balance: SERVER_TRIAL_TOTAL_POINTS,
+    initialAllocation: SERVER_TRIAL_TOTAL_POINTS,
+    totalSpent: 0,
+    updatedAt: new Date().toISOString(),
+  };
+  serverTrialWallets.set(userId, fresh);
+  return fresh;
+}
+
+async function consumeOneServerTrialTry(
+  userId: string,
+  reason: string
+): Promise<
+  | {
+      ok: true;
+      wallet: ServerTrialWallet;
+      entry: {
+        id: string;
+        userId: string;
+        delta: number;
+        reason: string;
+        feature: 'tax_estimate';
+        balanceAfter: number;
+        createdAt: string;
+      };
+    }
+  | { ok: false; code: 'TRIAL_EXHAUSTED' | 'CONFLICT'; wallet: ServerTrialWallet }
+> {
+  const nowIso = new Date().toISOString();
+  const sb = getSupabaseAdmin();
+
+  if (sb) {
+    try {
+      const current = await getServerTrialWallet(userId);
+      if (current.balance < SERVER_TRIAL_COST_PER_TRY) {
+        return { ok: false, code: 'TRIAL_EXHAUSTED', wallet: current };
+      }
+      const nextBalance = current.balance - SERVER_TRIAL_COST_PER_TRY;
+      const nextSpent = current.totalSpent + SERVER_TRIAL_COST_PER_TRY;
+
+      // Conditional optimistic update prevents double-deduction under concurrent requests
+      const { data: updated, error: upErr } = await sb
+        .from('credit_wallets')
+        .update({
+          balance: nextBalance,
+          total_spent: nextSpent,
+          updated_at: nowIso,
+        })
+        .eq('user_id', userId)
+        .eq('balance', current.balance)
+        .gte('balance', SERVER_TRIAL_COST_PER_TRY)
+        .select('balance,initial_allocation,total_spent,updated_at')
+        .maybeSingle();
+
+      if (upErr) {
+        throw upErr;
+      }
+      if (!updated) {
+        const latest = await getServerTrialWallet(userId);
+        return {
+          ok: false,
+          code: latest.balance < SERVER_TRIAL_COST_PER_TRY ? 'TRIAL_EXHAUSTED' : 'CONFLICT',
+          wallet: latest,
+        };
+      }
+
+      const nextWallet: ServerTrialWallet = {
+        balance: Number(updated.balance),
+        initialAllocation: Number(updated.initial_allocation) || SERVER_TRIAL_TOTAL_POINTS,
+        totalSpent: Number(updated.total_spent),
+        updatedAt: String(updated.updated_at || nowIso),
+      };
+
+      const { data: ledgerRow } = await sb
+        .from('credit_ledger')
+        .insert({
+          user_id: userId,
+          delta: -SERVER_TRIAL_COST_PER_TRY,
+          reason,
+          feature: 'tax_estimate',
+          balance_after: nextWallet.balance,
+        })
+        .select('id,created_at')
+        .maybeSingle();
+
+      return {
+        ok: true,
+        wallet: nextWallet,
+        entry: {
+          id: ledgerRow?.id ? String(ledgerRow.id) : `led_${crypto.randomBytes(6).toString('hex')}`,
+          userId,
+          delta: -SERVER_TRIAL_COST_PER_TRY,
+          reason,
+          feature: 'tax_estimate',
+          balanceAfter: nextWallet.balance,
+          createdAt: ledgerRow?.created_at ? String(ledgerRow.created_at) : nowIso,
+        },
+      };
+    } catch {
+      // Fall through to in-memory per-account store if Supabase admin update fails
+    }
+  }
+
+  const current = await getServerTrialWallet(userId);
+  if (current.balance < SERVER_TRIAL_COST_PER_TRY) {
+    return { ok: false, code: 'TRIAL_EXHAUSTED', wallet: current };
+  }
+  const nextWallet: ServerTrialWallet = {
+    balance: current.balance - SERVER_TRIAL_COST_PER_TRY,
+    initialAllocation: current.initialAllocation,
+    totalSpent: current.totalSpent + SERVER_TRIAL_COST_PER_TRY,
+    updatedAt: nowIso,
+  };
+  serverTrialWallets.set(userId, nextWallet);
+  return {
+    ok: true,
+    wallet: nextWallet,
+    entry: {
+      id: `led_${crypto.randomBytes(6).toString('hex')}`,
+      userId,
+      delta: -SERVER_TRIAL_COST_PER_TRY,
+      reason,
+      feature: 'tax_estimate',
+      balanceAfter: nextWallet.balance,
+      createdAt: nowIso,
+    },
+  };
+}
 
 // Canonical server-side pricing for Paystack checkout (amount in USD cents; never trusts client values)
 const SERVER_PLAN_PRICING: Record<
@@ -888,6 +1095,8 @@ export function createApiApp(): express.Express {
     const { subjectKey, verifiedUserId, plan } = await resolveCallerPlan(req);
     const ent = SERVER_PLAN_ENTITLEMENTS[plan];
     const { used, periodKey } = await getServerAiUsageCount(subjectKey, verifiedUserId, plan);
+    const wallet = verifiedUserId ? await getServerTrialWallet(verifiedUserId) : null;
+    const triesLeft = wallet ? computeTriesLeft(wallet.balance) : SERVER_TRIAL_TOTAL_TRIES;
     res.json({
       plan,
       planLabel: ent.label,
@@ -896,6 +1105,11 @@ export function createApiApp(): express.Express {
       aiRemaining: Math.max(0, ent.aiLimit - used),
       aiPeriodLabel: ent.aiPeriodLabel,
       periodKey,
+      trialBalance: wallet?.balance ?? SERVER_TRIAL_TOTAL_POINTS,
+      triesLeft,
+      triesTotal: SERVER_TRIAL_TOTAL_TRIES,
+      costPerTry: SERVER_TRIAL_COST_PER_TRY,
+      trialExhausted: plan === 'trial' && triesLeft === 0,
       entitlements: ent,
     });
   });
@@ -908,7 +1122,27 @@ export function createApiApp(): express.Express {
       return;
     }
     const countryCode = cleanText(req.body?.countryCode, 4).toUpperCase();
-    const { plan } = await resolveCallerPlan(req);
+    const { verifiedUserId, plan } = await resolveCallerPlan(req);
+
+    // Block trial bypass across ALL features (including exports and calculations) once 3 tries are used
+    if (plan === 'trial' && verifiedUserId) {
+      const wallet = await getServerTrialWallet(verifiedUserId);
+      if (wallet.balance < SERVER_TRIAL_COST_PER_TRY) {
+        res.status(403).json({
+          allowed: false,
+          code: 'TRIAL_EXHAUSTED',
+          plan,
+          requiredPlan: 'weekly',
+          featureLabel: feature,
+          triesLeft: 0,
+          triesTotal: SERVER_TRIAL_TOTAL_TRIES,
+          balance: wallet.balance,
+          error: TRIAL_EXHAUSTED_MESSAGE,
+        });
+        return;
+      }
+    }
+
     const result = evaluateFeatureAccess(plan, feature, countryCode);
     if (!result.allowed) {
       res.status(403).json({
@@ -922,6 +1156,107 @@ export function createApiApp(): express.Express {
       return;
     }
     res.json({ allowed: true, plan });
+  });
+
+  // Server-authoritative free trial status (per account; survives refreshes & device changes)
+  app.get('/api/trial/status', async (req, res) => {
+    const caller = await fetchAuthenticatedSupabaseUser(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Please sign in to view your free trial balance.' });
+      return;
+    }
+    const { plan } = await resolveCallerPlan(req);
+    const isSubscribed = plan !== 'trial';
+    const wallet = await getServerTrialWallet(caller.userId);
+    const triesLeft = computeTriesLeft(wallet.balance);
+    res.json({
+      balance: wallet.balance,
+      initialAllocation: wallet.initialAllocation,
+      costPerTry: SERVER_TRIAL_COST_PER_TRY,
+      triesLeft,
+      triesTotal: SERVER_TRIAL_TOTAL_TRIES,
+      totalSpent: wallet.totalSpent,
+      isSubscribed,
+      trialExhausted: !isSubscribed && triesLeft === 0,
+      updatedAt: wallet.updatedAt,
+    });
+  });
+
+  // Deducts 1 free try (20 points) ONLY for a completed tax calculation
+  app.post('/api/trial/consume', async (req, res) => {
+    const caller = await fetchAuthenticatedSupabaseUser(req);
+    if (!caller) {
+      res.status(401).json({ error: 'Please sign in to use your 3 free tries.' });
+      return;
+    }
+
+    // Viewing pages, saving records, and failed calculations never consume points
+    const calculationStatus = cleanText(req.body?.calculationStatus, 24).toLowerCase();
+    if (calculationStatus !== 'completed') {
+      res.status(400).json({ error: 'Only a completed tax calculation uses a free try.' });
+      return;
+    }
+
+    const { plan } = await resolveCallerPlan(req);
+    if (plan !== 'trial') {
+      const wallet = await getServerTrialWallet(caller.userId);
+      res.json({
+        charged: false,
+        skippedReason: 'subscribed',
+        balance: wallet.balance,
+        initialAllocation: wallet.initialAllocation,
+        costPerTry: SERVER_TRIAL_COST_PER_TRY,
+        triesLeft: computeTriesLeft(wallet.balance),
+        triesTotal: SERVER_TRIAL_TOTAL_TRIES,
+        totalSpent: wallet.totalSpent,
+        isSubscribed: true,
+        trialExhausted: false,
+      });
+      return;
+    }
+
+    const label = cleanText(req.body?.label, 120) || 'Tax calculation';
+    const result = await consumeOneServerTrialTry(
+      caller.userId,
+      `Completed tax calculation (${label})`
+    );
+
+    if (result.ok === false) {
+      const triesLeft = computeTriesLeft(result.wallet.balance);
+      res.status(result.code === 'TRIAL_EXHAUSTED' ? 403 : 409).json({
+        code: result.code,
+        error:
+          result.code === 'TRIAL_EXHAUSTED'
+            ? TRIAL_EXHAUSTED_MESSAGE
+            : 'Please wait a moment and try again.',
+        charged: false,
+        balance: result.wallet.balance,
+        initialAllocation: result.wallet.initialAllocation,
+        costPerTry: SERVER_TRIAL_COST_PER_TRY,
+        triesLeft,
+        triesTotal: SERVER_TRIAL_TOTAL_TRIES,
+        totalSpent: result.wallet.totalSpent,
+        isSubscribed: false,
+        trialExhausted: triesLeft === 0,
+      });
+      return;
+    }
+
+    const triesLeft = computeTriesLeft(result.wallet.balance);
+    res.json({
+      charged: true,
+      pointsUsed: SERVER_TRIAL_COST_PER_TRY,
+      balance: result.wallet.balance,
+      initialAllocation: result.wallet.initialAllocation,
+      costPerTry: SERVER_TRIAL_COST_PER_TRY,
+      triesLeft,
+      triesTotal: SERVER_TRIAL_TOTAL_TRIES,
+      totalSpent: result.wallet.totalSpent,
+      isSubscribed: false,
+      trialExhausted: triesLeft === 0,
+      updatedAt: result.wallet.updatedAt,
+      entry: result.entry,
+    });
   });
 
   // Public Paystack mode/configuration status (never exposes keys)
@@ -1628,8 +1963,24 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      // Enforce per-plan AI quota server-side BEFORE calling Gemini
+      // Enforce free-trial exhaustion & per-plan AI quota server-side BEFORE calling Gemini
       const { subjectKey, verifiedUserId, plan } = await resolveCallerPlan(req);
+      if (plan === 'trial' && verifiedUserId) {
+        const trialWallet = await getServerTrialWallet(verifiedUserId);
+        if (trialWallet.balance < SERVER_TRIAL_COST_PER_TRY) {
+          res.status(403).json({
+            error: TRIAL_EXHAUSTED_MESSAGE,
+            code: 'TRIAL_EXHAUSTED',
+            plan,
+            requiredPlan: 'weekly',
+            featureLabel: 'AI assistant questions',
+            triesLeft: 0,
+            triesTotal: SERVER_TRIAL_TOTAL_TRIES,
+            balance: trialWallet.balance,
+          });
+          return;
+        }
+      }
       const ent = SERVER_PLAN_ENTITLEMENTS[plan];
       const { used: currentAiUsed, periodKey } = await getServerAiUsageCount(
         subjectKey,

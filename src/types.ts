@@ -228,9 +228,18 @@ export const PLAN_PRICING: Record<
   },
 };
 
+export const TRIAL_TOTAL_POINTS = 60;
+export const TRIAL_COST_PER_TRY = 20;
+export const TRIAL_TOTAL_TRIES = 3;
+
+export function getTrialTriesLeft(balance: number): number {
+  if (!Number.isFinite(balance) || balance <= 0) return 0;
+  return Math.max(0, Math.min(TRIAL_TOTAL_TRIES, Math.floor(balance / TRIAL_COST_PER_TRY)));
+}
+
 export const CREDIT_COSTS = {
-  ai_assistant: 2,
-  tax_estimate: 5,
-  export_pdf: 3,
-  export_png: 2,
+  ai_assistant: 0,
+  tax_estimate: 20,
+  export_pdf: 0,
+  export_png: 0,
 } as const;

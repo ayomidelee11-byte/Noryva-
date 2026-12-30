@@ -41,7 +41,7 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlement> = {
     tier: 'trial',
     label: 'Free Trial',
     aiLimit: 30,
-    aiPeriodLabel: '60 trial points',
+    aiPeriodLabel: '3 free tries',
     spreadsheet: false,
     advancedGraphs: false,
     quarterlyReport: false,

@@ -6,12 +6,15 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import type {
-  AiConversationMessage,
-  CreditWallet,
-  SubscriptionRecord,
+import { isSubscriptionActive } from '@/src/lib/planLimits';
+import {
+  getTrialTriesLeft,
+  TRIAL_COST_PER_TRY,
+  TRIAL_TOTAL_TRIES,
+  type AiConversationMessage,
+  type CreditWallet,
+  type SubscriptionRecord,
 } from '@/src/types';
-import { CREDIT_COSTS } from '@/src/types';
 
 interface AiAssistantDrawerProps {
   open: boolean;
@@ -51,8 +54,9 @@ export function AiAssistantDrawer({
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const isSubscribed = subscription?.status === 'active';
-  const canAfford = isSubscribed || wallet.balance >= CREDIT_COSTS.ai_assistant;
+  const isSubscribed = isSubscriptionActive(subscription);
+  const triesLeft = getTrialTriesLeft(wallet.balance);
+  const canAfford = isSubscribed || wallet.balance >= TRIAL_COST_PER_TRY;
 
   useEffect(() => {
     if (open) {
@@ -141,7 +145,9 @@ export function AiAssistantDrawer({
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--text-primary)]">Access Status</span>
                 <span className={isSubscribed ? 'text-[#10B981] font-semibold' : 'tabular-nums'}>
-                  {isSubscribed ? 'All-Access Active' : `${wallet.balance} / ${wallet.initialAllocation} pts`}
+                  {isSubscribed
+                    ? 'Plan Active'
+                    : `${triesLeft} of ${TRIAL_TOTAL_TRIES} free ${triesLeft === 1 ? 'try' : 'tries'} left (${wallet.balance} pts)`}
                 </span>
               </div>
             </div>
@@ -214,13 +220,18 @@ export function AiAssistantDrawer({
             {/* Composer */}
             <div className="p-4 border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] shrink-0">
               {!canAfford ? (
-                <button
-                  type="button"
-                  onClick={onOpenUpgrade}
-                  className="w-full py-2.5 px-4 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] rounded-lg cursor-pointer"
-                >
-                  Trial Points Exhausted — Choose a Plan
-                </button>
+                <div className="space-y-2.5">
+                  <p className="text-xs text-center font-medium text-[#991B1B] dark:text-[#FCA5A5]">
+                    You&apos;ve used your 3 free tries. Choose a plan to continue.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenUpgrade}
+                    className="w-full py-2.5 px-4 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] rounded-lg cursor-pointer"
+                  >
+                    View plans
+                  </button>
+                </div>
               ) : (
                 <form
                   onSubmit={(e) => {
@@ -247,9 +258,9 @@ export function AiAssistantDrawer({
                   </button>
                 </form>
               )}
-              {!isSubscribed && (
+              {!isSubscribed && canAfford && (
                 <p className="text-[10px] text-[var(--text-secondary)] mt-2 text-center">
-                  Uses {CREDIT_COSTS.ai_assistant} trial points per answer · Upgrade anytime for unlimited access
+                  Included while free tries remain · Only completed tax calculations use 20 pts
                 </p>
               )}
             </div>

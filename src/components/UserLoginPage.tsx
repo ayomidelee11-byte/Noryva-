@@ -343,9 +343,6 @@ export function UserLoginPage({
                 <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                   {mode === 'signin' ? 'Sign in to Noryva' : 'Create your Noryva account'}
                 </h1>
-                <p className="text-sm text-[var(--text-secondary)] mt-1.5 leading-relaxed">
-                  Access your multi-currency financial ledger, Tax Analysis spreadsheet, and 60-point free trial workspace.
-                </p>
               </div>
 
               <div className="grid grid-cols-2 p-1 rounded-lg bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">

@@ -16,7 +16,7 @@ export default function LandingAiDrawer({ onClose, onOpenLogin, onOpenHelp }: La
   const [messages, setMessages] = useState<Msg[]>([
     {
       role: 'assistant',
-      text: 'Welcome to Noryva. Ask how our Tax Analysis spreadsheet, multi-currency tracking, or 60-point free trial works—or sign in for answers grounded in your own records.',
+      text: 'Welcome to Noryva. Ask how our Tax Analysis spreadsheet, multi-currency tracking, or 3 free tries (60 points, 20 per tax calculation) work—or sign in for answers grounded in your own records.',
     },
   ]);
   const [input, setInput] = useState('');

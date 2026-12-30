@@ -21,7 +21,6 @@ import { PLAN_PRICING, type PlanCadence } from '@/src/types';
 import { COMPARISON_ROWS, PLAN_CARD_META, PLAN_ORDER } from '@/src/lib/planLimits';
 import type { CalculatorCountryCode } from '@/src/lib/taxProfiles';
 
-const LazyTaxAnalysisSheet = lazy(() => import('@/src/components/TaxAnalysisSheet'));
 const LazyDemoWalkthroughModal = lazy(() => import('@/src/components/demo/DemoWalkthroughModal'));
 import { ProductShowcaseFrame } from '@/src/components/demo/ProductShowcaseFrame';
 
@@ -60,7 +59,7 @@ type SectionId = 'home' | 'tax-analysis' | 'pricing';
 
 export function MarketingPage({
   isAuthenticated,
-  initialCountry = 'NG',
+  initialCountry: _initialCountry = 'NG',
   scrollToTax = false,
   onOpenLogin,
   onOpenHelp,
@@ -348,27 +347,78 @@ export function MarketingPage({
         </div>
       </section>
 
-      {/* Band 3: Live Tax Calculator (self-contained horizontal scroll inside card) */}
+      {/* Band 3: Tax Calculator — requires sign-up to use 3 free tries */}
       <section id="tax-analysis" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 w-full min-w-0 scroll-mt-20">
         <div className="mb-5">
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-            Try the live tax calculator
+            Multi-jurisdiction tax calculator
           </h2>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Starts on Nigeria (NGN ₦). Switch countries or export to Excel anytime.
+            Starts on Nigeria (NGN ₦). Sign up to run 3 free tries (60 points, 20 points per completed calculation).
           </p>
         </div>
 
-        <div className="w-full max-w-full min-w-0">
-          <Suspense
-            fallback={
-              <div className="h-64 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] flex items-center justify-center text-sm text-[var(--text-secondary)]">
-                Loading calculator...
+        <div className="relative w-full max-w-full min-w-0 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] overflow-hidden">
+          {isAuthenticated ? (
+            <div className="p-8 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="space-y-2 max-w-xl">
+                <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                  Your calculator is ready in your workspace
+                </h3>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  Open the Tax Centre in your workspace to run calculations using your account&apos;s server-tracked free tries or active plan. Viewing pages, saving records, and failed calculations never use points.
+                </p>
               </div>
-            }
-          >
-            <LazyTaxAnalysisSheet initialCountry={initialCountry} />
-          </Suspense>
+              <button
+                type="button"
+                onClick={onOpenWorkspace}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors shrink-0 cursor-pointer"
+              >
+                Open Tax Centre
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none opacity-35 blur-[2px] p-6 sm:p-8"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+                  <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                    <p className="text-xs text-[var(--text-secondary)]">Declared Income (NGN)</p>
+                    <p className="font-display text-xl font-bold tabular-nums mt-1">₦12,000,000</p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                    <p className="text-xs text-[var(--text-secondary)]">Reliefs &amp; Adjustments</p>
+                    <p className="font-display text-xl font-bold tabular-nums mt-1">₦1,460,000</p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                    <p className="text-xs text-[var(--text-secondary)]">Estimated Tax</p>
+                    <p className="font-display text-xl font-bold tabular-nums mt-1">₦1,642,000</p>
+                  </div>
+                </div>
+                <div className="h-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel-subtle)]" />
+              </div>
+
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[var(--bg-panel)]/75 backdrop-blur-[1px]">
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] mb-2">
+                  Sign up to try your 3 free calculations
+                </h3>
+                <p className="text-sm text-[var(--text-secondary)] max-w-md mb-5">
+                  Create a free account to get 3 free tries (60 points, 20 points per completed tax calculation). Your balance is saved to your account across devices.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenLogin}
+                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors cursor-pointer"
+                >
+                  Sign up for 3 free tries
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -380,7 +430,7 @@ export function MarketingPage({
               Choose your plan
             </h2>
             <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1.5">
-              Know your money. Know your tax. Start free with 60 trial points.
+              Know your money. Know your tax. Start free with 3 free tries (60 points, 20 points per completed tax calculation).
             </p>
             <p className="text-xs text-[var(--text-secondary)] mt-2">
               Secure checkout via Paystack. Plans do not auto-renew—you pay again when a plan ends. Full refund within 7 days of a first purchase on request by email.

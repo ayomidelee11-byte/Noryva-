@@ -111,17 +111,17 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
     title: '04. Flexible Plans & Subscriptions',
     shortTitle: 'Plans',
     durationSec: 15,
-    summary: 'Start with 60 free trial points, then choose Weekly, Monthly, Quarterly, or Yearly.',
+    summary: 'Start with 3 free tries (60 points, 20 per calculation), then choose a plan.',
     narration:
-      'Every new account begins with sixty free trial points so you can explore with confidence. Whenever you are ready for unlimited access, open your wallet badge to choose Weekly, Monthly, Quarterly, or Yearly billing—saving up to thirty-one percent on annual plans.',
+      'Every new account begins with three free tries—sixty points total, with twenty points per completed tax calculation. Whenever you are ready for more, open your balance badge to choose Weekly, Monthly, Quarterly, or Yearly billing—saving up to thirty-one percent on annual plans.',
     cameraCues: [
       { at: 0, scale: 1.0, originX: 50, originY: 50, cursorX: 25, cursorY: 70 },
-      { at: 0.28, scale: 1.2, originX: 24, originY: 26, cursorX: 26, cursorY: 28, focusLabel: '60-Point Trial Wallet' },
+      { at: 0.28, scale: 1.2, originX: 24, originY: 26, cursorX: 26, cursorY: 28, focusLabel: '3 Free Tries (60 pts)' },
       { at: 0.58, scale: 1.22, originX: 62, originY: 56, cursorX: 78, cursorY: 54, click: true, focusLabel: 'Yearly · Save 31%' },
-      { at: 0.82, scale: 1.08, originX: 50, originY: 50, cursorX: 78, cursorY: 74, focusLabel: 'All-Access Unlock' },
+      { at: 0.82, scale: 1.08, originX: 50, originY: 50, cursorX: 78, cursorY: 74, focusLabel: 'Unlock Full Plan' },
     ],
     captions: [
-      { from: 0, to: 0.34, text: 'Start free with 60 trial points covering AI reviews, exports, and tax modeling.' },
+      { from: 0, to: 0.34, text: 'Start with 3 free tries (60 points total, 20 points per completed tax calculation).' },
       { from: 0.34, to: 0.72, text: 'Upgrade anytime to Weekly ($9), Monthly ($24), Quarterly ($59), or Yearly ($199).' },
       { from: 0.72, to: 1, text: 'Switch billing cadences smoothly with full access to every jurisdiction and export tool.' },
     ],
@@ -155,10 +155,10 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
     durationSec: 10,
     summary: 'Replay any chapter anytime from the play icon in the header or sidebar.',
     narration:
-      'You are all set to take control of your finances with Noryva. Start your sixty-point free trial today, and replay this walkthrough anytime using the video icon in your navigation bar.',
+      'You are all set to take control of your finances with Noryva. Start your three free tries today, and replay this walkthrough anytime using the video icon in your navigation bar.',
     cameraCues: [
       { at: 0, scale: 1.04, originX: 50, originY: 50, cursorX: 50, cursorY: 64 },
-      { at: 0.6, scale: 1.0, originX: 50, originY: 50, cursorX: 50, cursorY: 74, focusLabel: 'Start 60-Point Trial' },
+      { at: 0.6, scale: 1.0, originX: 50, originY: 50, cursorX: 50, cursorY: 74, focusLabel: 'Start 3 Free Tries' },
     ],
     captions: [
       { from: 0, to: 0.55, text: 'Dashboard tracking · Nigeria-primary tax modeling · One-click exports · Grounded AI.' },

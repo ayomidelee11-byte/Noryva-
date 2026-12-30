@@ -22,8 +22,8 @@ const QUICK_START_GUIDES = [
     step: '01',
     title: 'Setting up your account',
     summary:
-      'Open /login to sign in with Google, select your primary tax jurisdiction and reporting currency, and receive 60 complimentary trial points automatically.',
-    keywords: 'account login signup google profile currency trial points setup',
+      'Open /login to sign up with email or Google, select your primary tax jurisdiction and reporting currency, and receive 3 free tries (60 points, 20 points per completed tax calculation).',
+    keywords: 'account login signup google email profile currency free tries trial points setup',
   },
   {
     icon: FileSpreadsheet,
@@ -57,12 +57,12 @@ const FAQ_ITEMS = [
     a: 'No. Every calculation and exported PDF/Excel sheet is an illustrative estimate based on simplified rule metadata. Always verify final obligations with your national tax authority or a licensed professional.',
   },
   {
-    q: 'How does the 60-point free trial work?',
-    a: 'Every new Google-authenticated account begins with 60 trial points tracked in an append-only ledger. CSV and Excel sheet exports are free, while AI questions, PDF summary packs, and saved tax snapshots use small point amounts until you activate an All-Access plan.',
+    q: 'How do the 3 free tries work?',
+    a: 'Every new account begins with 3 free tries (60 points total, tracked on the server so refreshing or switching devices does not reset them). One completed tax calculation uses 1 try (20 points). Viewing pages, saving records, and failed calculations never use points. When 1 try remains you will see a warning. After all 3 tries are used, you can still log in and view your saved records, and choosing a plan unlocks new calculations, AI questions, and exports.',
   },
   {
     q: 'How are User Login and Admin Login separated?',
-    a: 'Customer and member accounts sign in at /login using Firebase Authentication. Authorized personnel use the isolated /admin/login console verified server-side against an environment passcode with rate limiting and separate session tokens.',
+    a: 'Customer and member accounts sign in at /login using Supabase Authentication. Authorized personnel use the isolated /admin/login console verified server-side against an environment passcode with rate limiting and separate session tokens.',
   },
   {
     q: 'Can I switch currencies without losing accuracy?',

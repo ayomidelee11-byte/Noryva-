@@ -483,7 +483,7 @@ export async function ensureUserProvisioned(
     await supabase.from('credit_ledger').insert({
       user_id: user.id,
       delta: 60,
-      reason: 'Welcome 60-point free trial allocation',
+      reason: 'Welcome 3 free tries (60 points allocation)',
       feature: 'trial_grant',
       balance_after: 60,
     });
