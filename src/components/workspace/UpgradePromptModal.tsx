@@ -29,11 +29,11 @@ export function UpgradePromptModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="upgrade-prompt-title"
-        className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl max-w-md w-full p-6 shadow-2xl"
+        className="noryva-card max-w-md w-full p-6 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-[#EAB308]/15 border border-[#EAB308]/40 text-[#CA8A04] dark:text-[#EAB308] flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-2xl bg-[#CCFF33] text-[#111418] flex items-center justify-center shrink-0">
               <Lock className="w-5 h-5" />
             </span>
             <div>
@@ -72,7 +72,7 @@ export function UpgradePromptModal({
             </div>
             <div className="w-full h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden">
               <div
-                className="h-full bg-[#EAB308] rounded-full"
+                className="h-full bg-[#111418] dark:bg-[#CCFF33] rounded-full"
                 style={{
                   width: `${Math.min(100, Math.round((prompt.quotaInfo.used / Math.max(1, prompt.quotaInfo.limit)) * 100))}%`,
                 }}
@@ -89,14 +89,14 @@ export function UpgradePromptModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 text-xs font-semibold rounded-lg border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer"
+            className="px-4 py-2.5 text-xs font-bold rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer"
           >
             Not now
           </button>
           <button
             type="button"
             onClick={() => onUpgrade(prompt.requiredPlan)}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 transition-opacity cursor-pointer"
           >
             Choose {target.label}
             <ArrowRight className="w-3.5 h-3.5" />

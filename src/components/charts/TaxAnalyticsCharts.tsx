@@ -8,7 +8,7 @@ import type { CurrencyCode } from '@/src/types';
 /* -------------------------------------------------------------------------- */
 
 export type BadgeTone = 'favorable' | 'adverse' | 'review';
-export type LineTimeframe = '1M' | '6M' | 'YTD' | '1Y' | 'ALL';
+export type LineTimeframe = '7D' | '30D' | '12M' | '1M' | '6M' | 'YTD' | '1Y' | 'ALL';
 
 export interface SparklineKpiItem {
   id: string;
@@ -69,22 +69,22 @@ export interface LineDatum {
 function getToneStyle(tone: BadgeTone): { bg: string; text: string; stroke: string } {
   if (tone === 'favorable') {
     return {
-      bg: 'bg-[#16A34A]/12 border-[#16A34A]/25',
-      text: 'text-[#16A34A] dark:text-[#4ADE80]',
-      stroke: '#16A34A',
+      bg: 'bg-[#CCFF33] border-transparent',
+      text: 'text-[#111418]',
+      stroke: 'var(--text-primary)',
     };
   }
   if (tone === 'adverse') {
     return {
-      bg: 'bg-[#DC2626]/12 border-[#DC2626]/25',
-      text: 'text-[#DC2626] dark:text-[#F87171]',
-      stroke: '#DC2626',
+      bg: 'bg-[var(--accent-danger-soft)] border-transparent',
+      text: 'text-[var(--accent-danger)]',
+      stroke: 'var(--accent-danger)',
     };
   }
   return {
-    bg: 'bg-[#D97706]/12 border-[#D97706]/25',
-    text: 'text-[#D97706] dark:text-[#FBBF24]',
-    stroke: '#D97706',
+    bg: 'bg-[var(--bg-panel-subtle)] border-transparent',
+    text: 'text-[var(--text-primary)]',
+    stroke: 'var(--text-secondary)',
   };
 }
 
@@ -119,14 +119,14 @@ export function SparklineKpiStrip({ items }: { items: SparklineKpiItem[] }) {
         return (
           <div
             key={item.id}
-            className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-3.5 flex flex-col justify-between gap-2 min-w-0 overflow-hidden transition-colors hover:border-[var(--accent-cobalt)]/50"
+            className="noryva-card noryva-card-lift p-4 flex flex-col justify-between gap-2 min-w-0 overflow-hidden"
           >
             <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-secondary)] leading-tight truncate min-w-0 flex-1">
                 {item.label}
               </p>
               <span
-                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold tabular-nums whitespace-nowrap shrink-0 ${tone.bg} ${tone.text}`}
+                className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums whitespace-nowrap shrink-0 ${tone.bg} ${tone.text}`}
               >
                 {item.tone === 'favorable' ? (
                   <ArrowUpRight className="w-3 h-3" />
@@ -207,7 +207,7 @@ export function DoughnutAllocationChart({
     activeSegment && total > 0 ? `${((activeSegment.value / total) * 100).toFixed(1)}%` : null;
 
   return (
-    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3 min-w-0">
+    <div className="noryva-card noryva-card-lift p-5 flex flex-col gap-3 min-w-0">
       <div>
         <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">{title}</h3>
         <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>
@@ -349,7 +349,7 @@ export function FunnelWaterfallChart({
   const maxVal = Math.max(1, ...stages.map((s) => s.value));
 
   return (
-    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3 min-w-0">
+    <div className="noryva-card noryva-card-lift p-5 flex flex-col gap-3 min-w-0">
       <div>
         <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">{title}</h3>
         <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>
@@ -384,7 +384,7 @@ export function FunnelWaterfallChart({
                   <span className="font-semibold text-[var(--text-primary)]">
                     {formatCurrency(stage.value, currency, { compact: Math.abs(stage.value) >= 10_000_000 })}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#1D35D8]/12 dark:bg-[#3478F6]/20 text-[#1D35D8] dark:text-[#60A5FA] text-[10px] font-semibold tabular-nums">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--bg-panel-subtle)] text-[var(--text-primary)] text-[10px] font-bold tabular-nums">
                     {stage.retentionPct.toFixed(1)}%
                   </span>
                 </span>
@@ -447,22 +447,22 @@ export function ColumnComparisonChart({
   const hasSecondary = Boolean(secondaryLabel && data.some((d) => (d.secondary ?? 0) > 0));
 
   return (
-    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3 min-w-0 overflow-hidden">
+    <div className="noryva-card p-5 flex flex-col gap-3 min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">{title}</h3>
+          <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">{title}</h3>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>
         </div>
         {modeOptions && modeOptions.length > 0 && onModeChange && (
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] shrink-0">
+          <div className="inline-flex items-center p-1 rounded-full bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] shrink-0">
             {modeOptions.map((opt) => (
               <button
                 key={opt.key}
                 type="button"
                 onClick={() => onModeChange(opt.key)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                   activeMode === opt.key
-                    ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
+                    ? 'bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -494,7 +494,7 @@ export function ColumnComparisonChart({
               const pHeight = Math.max(2, (item.primary / maxVal) * 100);
               const sHeight = hasSecondary ? Math.max(2, ((item.secondary ?? 0) / maxVal) * 100) : 0;
               const isHovered = hoveredIdx === idx;
-              const barColor = item.highlight ? '#EAB308' : '#3478F6';
+              const barColor = item.highlight ? '#CCFF33' : 'var(--text-primary)';
               const alignClass =
                 idx === 0
                   ? 'left-0 translate-x-0'
@@ -510,9 +510,9 @@ export function ColumnComparisonChart({
                 >
                   {isHovered && (
                     <div
-                      className={`absolute -top-2 ${alignClass} -translate-y-full z-20 px-2.5 py-1.5 rounded-lg bg-[#0F172A] dark:bg-[#1A222D] border border-[#242D3A] text-white text-[11px] whitespace-nowrap shadow-lg pointer-events-none`}
+                      className={`absolute -top-2 ${alignClass} -translate-y-full z-20 px-3 py-2 rounded-2xl bg-[#111418] text-white text-[11px] whitespace-nowrap shadow-xl pointer-events-none`}
                     >
-                      <p className="font-semibold text-[#EAB308]">{item.sublabel || item.label}</p>
+                      <p className="font-bold text-[#CCFF33]">{item.sublabel || item.label}</p>
                       <p className="tabular-nums">
                         {primaryLabel}: {formatCurrency(item.primary, currency)}
                       </p>
@@ -535,7 +535,7 @@ export function ColumnComparisonChart({
                     />
                     {hasSecondary && (
                       <div
-                        className="flex-1 rounded-t-[5px] bg-[#10B981] transition-all duration-200"
+                        className="flex-1 rounded-t-[6px] bg-[var(--accent-danger)] transition-all duration-200"
                         style={{
                           height: `${sHeight}%`,
                           opacity: hoveredIdx !== null && !isHovered ? 0.45 : 1,
@@ -555,7 +555,7 @@ export function ColumnComparisonChart({
             <span
               key={`lbl-${item.id}`}
               className={`flex-1 text-center text-[10.5px] truncate tabular-nums min-w-0 ${
-                item.highlight ? 'font-bold text-[#CA8A04] dark:text-[#EAB308]' : 'text-[var(--text-secondary)]'
+                item.highlight ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
               }`}
             >
               {item.label}
@@ -567,18 +567,18 @@ export function ColumnComparisonChart({
       {/* Footer Legend */}
       <div className="flex flex-wrap items-center gap-4 mt-3 pt-3 border-t border-[var(--border-hairline)] text-[11px] text-[var(--text-secondary)]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-[#3478F6]" />
+          <span className="w-2.5 h-2.5 rounded-sm bg-[var(--text-primary)]" />
           {primaryLabel}
         </span>
         {hasSecondary && (
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#10B981]" />
+            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--accent-danger)]" />
             {secondaryLabel}
           </span>
         )}
         {data.some((d) => d.highlight) && (
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#EAB308]" />
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#CCFF33]" />
             Active Primary
           </span>
         )}
@@ -611,22 +611,22 @@ export function RankedBarChart({
   const maxVal = Math.max(1, ...data.map((d) => d.value));
 
   return (
-    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3 min-w-0">
+    <div className="noryva-card p-5 flex flex-col gap-3 min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">{title}</h3>
+          <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">{title}</h3>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>
         </div>
         {modeOptions && modeOptions.length > 0 && onModeChange && (
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] shrink-0">
+          <div className="inline-flex items-center p-1 rounded-full bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] shrink-0">
             {modeOptions.map((opt) => (
               <button
                 key={opt.key}
                 type="button"
                 onClick={() => onModeChange(opt.key)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                   activeMode === opt.key
-                    ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
+                    ? 'bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -659,7 +659,7 @@ export function RankedBarChart({
                       {item.label}
                     </span>
                     {item.highlight && (
-                      <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded bg-[#EAB308] text-[#0F172A] shrink-0">
+                      <span className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-[#CCFF33] text-[#111418] shrink-0">
                         Primary
                       </span>
                     )}
@@ -678,7 +678,7 @@ export function RankedBarChart({
                     className="h-full rounded-full transition-all duration-300"
                     style={{
                       width: `${pct}%`,
-                      backgroundColor: item.highlight ? '#EAB308' : '#2563EB',
+                      backgroundColor: item.highlight ? '#CCFF33' : 'var(--text-primary)',
                     }}
                   />
                 </div>
@@ -695,7 +695,7 @@ export function RankedBarChart({
 /* 6. 2D Line Chart (Crosshair Tooltip + Timeframe Pills 1M/6M/YTD/1Y/ALL)    */
 /* -------------------------------------------------------------------------- */
 
-const TIMEFRAMES: LineTimeframe[] = ['1M', '6M', 'YTD', '1Y', 'ALL'];
+const TIMEFRAMES: LineTimeframe[] = ['7D', '30D', '12M', '1M', '6M', 'YTD', '1Y', 'ALL'];
 
 export function CashflowLineChart({
   title,
@@ -704,19 +704,28 @@ export function CashflowLineChart({
   currency,
   primaryLabel = 'Cumulative Net Cash',
   secondaryLabel = 'Cumulative Tax',
-  strokeColor = '#3478F6',
-  secondaryColor = '#10B981',
+  strokeColor = '#111418',
+  secondaryColor = '#C4211D',
+  defaultTimeframe = '30D',
 }: {
   title: string;
   subtitle: string;
-  seriesByTimeframe: Record<LineTimeframe, LineDatum[]>;
+  seriesByTimeframe: Partial<Record<LineTimeframe, LineDatum[]>>;
   currency: CurrencyCode;
   primaryLabel?: string;
   secondaryLabel?: string;
   strokeColor?: string;
   secondaryColor?: string;
+  defaultTimeframe?: LineTimeframe;
 }) {
-  const [timeframe, setTimeframe] = useState<LineTimeframe>('YTD');
+  const availableTimeframes = useMemo(
+    () => TIMEFRAMES.filter((tf) => Array.isArray(seriesByTimeframe[tf]) && (seriesByTimeframe[tf]?.length ?? 0) > 0),
+    [seriesByTimeframe]
+  );
+  const initialTf = availableTimeframes.includes(defaultTimeframe)
+    ? defaultTimeframe
+    : availableTimeframes[0] || 'YTD';
+  const [timeframe, setTimeframe] = useState<LineTimeframe>(initialTf);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -784,15 +793,15 @@ export function CashflowLineChart({
   const activeDatum = hoverIdx !== null ? data[hoverIdx] : null;
 
   return (
-    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5 flex flex-col min-w-0 overflow-hidden">
+    <div className="noryva-card p-5 flex flex-col min-w-0 overflow-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 min-w-0">
         <div className="min-w-0">
-          <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">{title}</h3>
+          <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">{title}</h3>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>
         </div>
 
-        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] shrink-0 max-w-full overflow-x-auto">
-          {TIMEFRAMES.map((tf) => (
+        <div className="inline-flex items-center p-1 rounded-full bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] shrink-0 max-w-full overflow-x-auto">
+          {availableTimeframes.map((tf) => (
             <button
               key={tf}
               type="button"
@@ -800,9 +809,9 @@ export function CashflowLineChart({
                 setTimeframe(tf);
                 setHoverIdx(null);
               }}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                 timeframe === tf
-                  ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
+                  ? 'bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -939,13 +948,13 @@ export function CashflowLineChart({
         {/* Crosshair Floating Tooltip */}
         {activePoint && activeDatum && (
           <div
-            className="absolute top-2 z-20 px-3 py-2 rounded-lg bg-[#0F172A] dark:bg-[#1A222D] border border-[#242D3A] text-white text-[11px] shadow-lg pointer-events-none"
+            className="absolute top-2 z-20 px-3 py-2 rounded-2xl bg-[#111418] text-white text-[11px] shadow-xl pointer-events-none"
             style={{
               left: `${Math.min(72, Math.max(8, (activePoint.x / W) * 100))}%`,
               transform: 'translateX(-50%)',
             }}
           >
-            <p className="font-semibold text-[#EAB308] mb-0.5">{activeDatum.label}</p>
+            <p className="font-bold text-[#CCFF33] mb-0.5">{activeDatum.label}</p>
             <p className="tabular-nums flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: strokeColor }} />
               {primaryLabel}: <span className="font-semibold">{formatCurrency(activeDatum.primary, currency)}</span>

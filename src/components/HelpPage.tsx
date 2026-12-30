@@ -120,7 +120,7 @@ export function HelpPage({ onBackHome, onOpenLogin }: HelpPageProps) {
             <button
               type="button"
               onClick={onOpenLogin}
-              className="px-3.5 sm:px-4 py-2 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 text-sm font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               Log In
             </button>
@@ -146,7 +146,7 @@ export function HelpPage({ onBackHome, onOpenLogin }: HelpPageProps) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search guides or questions (e.g. xlsx, dark mode, trial)..."
-              className="w-full h-12 pl-11 pr-4 text-sm bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
+              className="w-full h-12 pl-11 pr-4 text-sm bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-full shadow-[var(--shadow-soft)] focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
             />
           </div>
         </section>
@@ -167,10 +167,10 @@ export function HelpPage({ onBackHome, onOpenLogin }: HelpPageProps) {
                 return (
                   <article
                     key={guide.step}
-                    className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] border-t-2 border-t-[#EAB308] rounded-xl p-6"
+                    className="noryva-card noryva-card-lift p-6"
                   >
                     <div className="flex items-center justify-between mb-4">
-                      <div className="w-10 h-10 rounded-lg bg-[var(--bg-panel-subtle)] text-[#EAB308] flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-2xl bg-[#CCFF33] text-[#111418] flex items-center justify-center">
                         <Icon className="w-5 h-5" />
                       </div>
                       <span className="text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
@@ -200,7 +200,7 @@ export function HelpPage({ onBackHome, onOpenLogin }: HelpPageProps) {
               No FAQ entries match &ldquo;{query}&rdquo;.
             </p>
           ) : (
-            <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl divide-y divide-[var(--border-hairline)]">
+            <div className="noryva-card divide-y divide-[var(--border-hairline)] overflow-hidden">
               {filteredFaqs.map((item, idx) => {
                 const isOpen = openFaq === idx;
                 return (
@@ -209,12 +209,12 @@ export function HelpPage({ onBackHome, onOpenLogin }: HelpPageProps) {
                       type="button"
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
                       aria-expanded={isOpen}
-                      className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left font-display text-sm sm:text-base font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)]/50 transition-colors cursor-pointer"
+                      className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left font-display text-sm sm:text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)]/50 transition-colors cursor-pointer"
                     >
                       <span>{item.q}</span>
                       <ChevronDown
-                        className={`w-4 h-4 text-[var(--text-secondary)] shrink-0 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-[#EAB308]' : ''
+                        className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180 text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
                         }`}
                       />
                     </button>

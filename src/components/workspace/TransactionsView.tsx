@@ -226,7 +226,7 @@ export function TransactionsView(props: TransactionsViewProps) {
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-[#111418] bg-[#CCFF33] hover:brightness-95 rounded-full transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           {isIncome ? 'Add Income' : 'Add Expense'}
@@ -235,8 +235,8 @@ export function TransactionsView(props: TransactionsViewProps) {
 
       {/* Expense Tax Tip */}
       {!isIncome && (
-        <div className="bg-[#2563EB]/8 dark:bg-[#3B82F6]/12 border border-[#2563EB]/20 dark:border-[#3B82F6]/25 rounded-xl px-4 py-3 flex items-center gap-3 text-xs text-[var(--text-primary)]">
-          <Info className="w-4 h-4 text-[var(--accent-cobalt)] shrink-0" />
+        <div className="noryva-card rounded-3xl px-5 py-3.5 flex items-center gap-3 text-xs text-[var(--text-primary)]">
+          <Info className="w-4 h-4 text-[var(--text-primary)] shrink-0" />
           <span>
             <strong>Important:</strong> Transaction categories are separate from tax deductibility. Mark each expense&apos;s deductibility status after reviewing it against your jurisdiction&apos;s rules.
           </span>
@@ -245,28 +245,28 @@ export function TransactionsView(props: TransactionsViewProps) {
 
       {/* KPI Summary Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-5">
+        <div className="noryva-card noryva-card-lift rounded-3xl p-5">
           <p className="eyebrow-label">Total This Month</p>
           <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-1.5">
             {formatCurrency(summary.thisMonthTotal, props.reportingCurrency)}
           </p>
         </div>
-        <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-5">
+        <div className="noryva-card noryva-card-lift rounded-3xl p-5">
           <p className="eyebrow-label">Transactions</p>
           <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-1.5">
             {summary.count}
           </p>
         </div>
-        <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-5">
+        <div className="noryva-card noryva-card-lift rounded-3xl p-5">
           <p className="eyebrow-label">Needs Review</p>
-          <p className={`font-display text-2xl font-bold tabular-nums mt-1.5 ${summary.needsReview > 0 ? 'text-[#D97706] dark:text-[#FBBF24]' : 'text-[#10B981]'}`}>
+          <p className={`font-display text-2xl font-bold tabular-nums mt-1.5 ${summary.needsReview > 0 ? 'text-[#B45309] dark:text-[#FBBF24]' : 'text-[#059669] dark:text-[#34D399]'}`}>
             {summary.needsReview}
           </p>
         </div>
       </div>
 
       {/* Filters Toolbar */}
-      <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl overflow-hidden">
+      <div className="noryva-card rounded-3xl overflow-hidden">
         <div className="p-4 border-b border-[var(--border-hairline)] grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-4 relative">
             <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -333,7 +333,7 @@ export function TransactionsView(props: TransactionsViewProps) {
             <button
               type="button"
               onClick={openAddModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-bold text-[#111418] bg-[#CCFF33] hover:brightness-95 rounded-full cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               {isIncome ? 'Add Income' : 'Add Expense'}
@@ -396,7 +396,7 @@ export function TransactionsView(props: TransactionsViewProps) {
                           {item.status === 'verified' ? 'Verified' : 'Needs Review'}
                         </span>
                       </td>
-                      <td className={`py-3 px-4 text-right tabular-nums font-medium whitespace-nowrap ${isIncome ? 'text-[#10B981]' : 'text-[var(--text-primary)]'}`}>
+                      <td className={`py-3 px-4 text-right tabular-nums font-semibold whitespace-nowrap ${isIncome ? 'text-[#059669] dark:text-[#34D399]' : 'text-[var(--accent-danger)]'}`}>
                         {isIncome ? '' : '-'}
                         {formatCurrency(item.amount, item.currency)}
                       </td>
@@ -404,7 +404,7 @@ export function TransactionsView(props: TransactionsViewProps) {
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
-                          className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--accent-cobalt)] hover:bg-[var(--bg-panel-subtle)] rounded-md cursor-pointer"
+                          className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-full cursor-pointer"
                           aria-label={`Edit ${label}`}
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -412,7 +412,7 @@ export function TransactionsView(props: TransactionsViewProps) {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget({ id: item.id, label })}
-                          className="p-1.5 text-[var(--text-secondary)] hover:text-[#EF4444] hover:bg-[#EF4444]/10 rounded-md ml-1 cursor-pointer"
+                          className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--accent-danger)] hover:bg-[var(--accent-danger)]/10 rounded-full ml-1 cursor-pointer"
                           aria-label={`Delete ${label}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -430,7 +430,7 @@ export function TransactionsView(props: TransactionsViewProps) {
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-[var(--bg-panel)] rounded-2xl max-w-lg w-full border border-[var(--border-hairline)] shadow-2xl overflow-hidden">
+          <div className="bg-[var(--bg-panel)] rounded-3xl max-w-lg w-full border border-[var(--border-hairline)] shadow-2xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
                 {editingId
@@ -589,21 +589,21 @@ export function TransactionsView(props: TransactionsViewProps) {
               </label>
 
               {formError && (
-                <p className="text-xs text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/25 px-3 py-2 rounded-lg">{formError}</p>
+                <p className="text-xs text-[var(--accent-danger)] bg-[var(--accent-danger)]/10 border border-[var(--accent-danger)]/25 px-3 py-2 rounded-xl">{formError}</p>
               )}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-full cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-60 rounded-lg cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-[#111418] bg-[#CCFF33] hover:brightness-95 disabled:opacity-60 rounded-full cursor-pointer"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                   {editingId ? 'Save Changes' : `Save ${isIncome ? 'Income' : 'Expense'}`}
@@ -617,7 +617,7 @@ export function TransactionsView(props: TransactionsViewProps) {
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-[var(--bg-panel)] rounded-2xl max-w-sm w-full p-6 border border-[var(--border-hairline)] shadow-2xl">
+          <div className="bg-[var(--bg-panel)] rounded-3xl max-w-sm w-full p-6 border border-[var(--border-hairline)] shadow-2xl">
             <h3 className="font-display text-base font-bold text-[var(--text-primary)]">Delete transaction?</h3>
             <p className="text-sm text-[var(--text-secondary)] mt-2">
               This will permanently remove <strong className="text-[var(--text-primary)]">{deleteTarget.label}</strong> from your ledger and update your tax estimates.
@@ -626,7 +626,7 @@ export function TransactionsView(props: TransactionsViewProps) {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-lg cursor-pointer"
+                className="px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-full cursor-pointer"
               >
                 Cancel
               </button>
@@ -634,7 +634,7 @@ export function TransactionsView(props: TransactionsViewProps) {
                 type="button"
                 disabled={saving}
                 onClick={confirmDelete}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#EF4444] hover:bg-[#DC2626] disabled:opacity-60 rounded-lg cursor-pointer"
+                className="px-5 py-2 text-sm font-semibold text-white bg-[#C4211D] hover:opacity-90 disabled:opacity-60 rounded-full cursor-pointer"
               >
                 Delete
               </button>

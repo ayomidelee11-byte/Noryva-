@@ -187,7 +187,7 @@ export function buildContinuousLineSeries(
   annualNet: number,
   annualTax: number,
   currency: CurrencyCode
-): Record<LineTimeframe, LineDatum[]> {
+): Partial<Record<LineTimeframe, LineDatum[]>> {
   const round = (v: number) => (currency === 'NGN' ? Math.round(v) : Math.round(v * 100) / 100);
   const monthlyNet = annualNet / 12;
   const monthlyTax = annualTax / 12;

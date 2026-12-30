@@ -117,6 +117,7 @@ export function WorkspaceShell({
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [exportBusy, setExportBusy] = useState<'CSV' | 'PDF' | 'PNG' | 'QUARTERLY' | 'ANNUAL' | null>(null);
   const [supportTickets, setSupportTickets] = useState<PriorityTicketItem[]>([]);
@@ -145,11 +146,14 @@ export function WorkspaceShell({
     }, 3500);
   };
 
+  const [reloadNonce, setReloadNonce] = useState(0);
+
   // Load workspace records + live rule catalog
   useEffect(() => {
     let active = true;
     const init = async () => {
       setLoading(true);
+      setLoadError(null);
       try {
         const [data, supaRules] = await Promise.all([
           loadWorkspaceData(profile.uid),
@@ -197,6 +201,10 @@ export function WorkspaceShell({
             })
             .catch(() => {});
         }
+      } catch {
+        if (active) {
+          setLoadError('We could not load your workspace records right now. Please check your connection and try again.');
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -205,7 +213,7 @@ export function WorkspaceShell({
     return () => {
       active = false;
     };
-  }, [profile.uid]);
+  }, [profile.uid, reloadNonce]);
 
   // Sync user status with server admin overview
   useEffect(() => {
@@ -878,22 +886,22 @@ export function WorkspaceShell({
   ];
 
   const SidebarContent = (
-    <div className="flex flex-col h-full bg-[#101E32] text-white">
-      <div className="px-5 h-16 flex items-center justify-between border-b border-white/10 shrink-0">
+    <div className="flex flex-col h-full bg-[var(--bg-sidebar)] text-[var(--text-primary)] lg:rounded-3xl lg:border lg:border-[var(--border-hairline)] lg:shadow-[var(--shadow-soft)] overflow-hidden">
+      <div className="px-5 h-16 flex items-center justify-between border-b border-[var(--border-hairline)] shrink-0">
         <button type="button" onClick={onGoHome} className="cursor-pointer">
-          <BrandMark variant="light" />
+          <BrandMark />
         </button>
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
-          className="lg:hidden p-1.5 text-[#CBD5E1] hover:bg-white/10 rounded-lg cursor-pointer"
+          className="lg:hidden p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-panel-subtle)] rounded-full cursor-pointer"
           aria-label="Close sidebar"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <nav className="flex-1 px-3 py-5 space-y-1">
+      <nav className="flex-1 px-3 py-5 space-y-1.5">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -905,10 +913,10 @@ export function WorkspaceShell({
                 setActiveTab(item.id);
                 setMobileNavOpen(false);
               }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-sm transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#3478F6] text-white'
-                  : 'text-[#CBD5E1] hover:bg-white/10 hover:text-white'
+                  ? 'bg-[#CCFF33] text-[#111418] font-bold shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-panel-subtle)] hover:text-[var(--text-primary)] font-semibold'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -923,29 +931,29 @@ export function WorkspaceShell({
         <button
           type="button"
           onClick={() => setSubModalOpen(true)}
-          className="w-full text-left rounded-xl bg-[#182B47] hover:bg-[#1E3557] border border-white/10 p-3.5 transition-colors cursor-pointer"
+          className="w-full text-left rounded-2xl bg-[var(--bg-panel-subtle)] hover:opacity-95 border border-[var(--border-hairline)] p-3.5 transition-opacity cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-              <Coins className="w-3.5 h-3.5 text-[#FCD34D]" />
+            <span className="inline-flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
+              <Coins className="w-3.5 h-3.5 shrink-0" />
               {isSubscribed ? 'Plan Active' : trialHeaderLabel}
             </span>
           </div>
           {isSubscribed && subscription ? (
-            <p className="text-[11px] text-[#94A8C4]">
+            <p className="text-[11px] text-[var(--text-secondary)]">
               {PLAN_PRICING[subscription.planCadence].label} · Expires {formatDateShort(subscription.renewalDate.slice(0, 10))}
             </p>
           ) : (
-            <div className="space-y-1.5 mt-1.5">
-              <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div className="space-y-1.5 mt-2">
+              <div className="w-full h-1.5 bg-[var(--border-hairline)] rounded-full overflow-hidden">
                 <div
                   className={`h-full rounded-full ${
-                    triesLeft === 0 ? 'bg-[#DC2626]' : triesLeft === 1 ? 'bg-[#EAB308]' : 'bg-[#3478F6]'
+                    triesLeft === 0 ? 'bg-[var(--accent-danger)]' : 'bg-[#111418] dark:bg-[#CCFF33]'
                   }`}
                   style={{ width: `${Math.min(100, (triesLeft / TRIAL_TOTAL_TRIES) * 100)}%` }}
                 />
               </div>
-              <p className="text-[11px] text-[#93B8FA]">
+              <p className="text-[11px] text-[var(--text-secondary)]">
                 {triesLeft === 0 ? 'View plans to continue' : '20 pts per completed tax calculation'}
               </p>
             </div>
@@ -954,23 +962,23 @@ export function WorkspaceShell({
       </div>
 
       {/* Footer Profile & Links */}
-      <div className="px-4 py-4 border-t border-white/10 space-y-3 shrink-0">
+      <div className="px-4 py-4 border-t border-[var(--border-hairline)] space-y-3 shrink-0">
         <div className="flex items-center gap-3">
           <img
             src={!avatarFailed && profile.photoURL ? profile.photoURL : AVATAR_FALLBACK}
             alt={profile.displayName}
             referrerPolicy="no-referrer"
             onError={() => setAvatarFailed(true)}
-            className="w-9 h-9 rounded-full object-cover border border-white/15 shrink-0"
+            className="w-9 h-9 rounded-full object-cover border border-[var(--border-hairline)] shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-white truncate">{profile.displayName}</p>
-            <p className="text-[11px] text-[#94A8C4] truncate">{profile.email}</p>
+            <p className="text-xs font-bold text-[var(--text-primary)] truncate">{profile.displayName}</p>
+            <p className="text-[11px] text-[var(--text-secondary)] truncate">{profile.email}</p>
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-[11px] text-[#94A8C4] pt-1">
-          <button type="button" onClick={onGoHome} className="inline-flex items-center gap-1 hover:text-white cursor-pointer">
+        <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-secondary)] pt-1">
+          <button type="button" onClick={onGoHome} className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer">
             <Home className="w-3.5 h-3.5" />
             Site
           </button>
@@ -981,16 +989,16 @@ export function WorkspaceShell({
               setDemoOpen(true);
             }}
             title="Watch Demo Walkthrough"
-            className="inline-flex items-center gap-1 hover:text-[#EAB308] cursor-pointer"
+            className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer"
           >
             <PlayCircle className="w-3.5 h-3.5" />
             Demo
           </button>
-          <button type="button" onClick={onGoHelp} className="inline-flex items-center gap-1 hover:text-white cursor-pointer">
+          <button type="button" onClick={onGoHelp} className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer">
             <HelpCircle className="w-3.5 h-3.5" />
             Help
           </button>
-          <button type="button" onClick={onSignOut} className="inline-flex items-center gap-1 hover:text-white cursor-pointer">
+          <button type="button" onClick={onSignOut} className="inline-flex items-center gap-1 hover:text-[var(--accent-danger)] cursor-pointer">
             <LogOut className="w-3.5 h-3.5" />
             Out
           </button>
@@ -1001,8 +1009,8 @@ export function WorkspaceShell({
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
-      {/* Desktop Persistent Sidebar Rail */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen" data-export-ignore="true">
+      {/* Desktop Persistent Rounded Sidebar Rail */}
+      <aside className="hidden lg:block w-68 shrink-0 sticky top-0 h-screen p-4 pr-0" data-export-ignore="true">
         {SidebarContent}
       </aside>
 
@@ -1010,20 +1018,20 @@ export function WorkspaceShell({
       {mobileNavOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-black/55" onClick={() => setMobileNavOpen(false)} />
-          <div className="relative w-64 max-w-[85vw] h-full z-10">{SidebarContent}</div>
+          <div className="relative w-72 max-w-[85vw] h-full z-10">{SidebarContent}</div>
         </div>
       )}
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 w-full max-w-full overflow-x-clip flex flex-col">
         {/* Desktop Utility Bar with Free Tries Balance, Demo Video Icon & Theme Toggle */}
-        <div className="hidden lg:flex items-center justify-between gap-3 px-8 pt-4" data-export-ignore="true">
+        <div className="hidden lg:flex items-center justify-between gap-3 px-8 pt-5" data-export-ignore="true">
           <div>
             {isSubscribed && subscription ? (
               <button
                 type="button"
                 onClick={() => setSubModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#10B981]/35 bg-[#10B981]/10 text-xs font-semibold text-[#047857] dark:text-[#6EE7B7] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#CCFF33] text-[#111418] text-xs font-bold cursor-pointer shadow-xs"
               >
                 <Coins className="w-3.5 h-3.5" />
                 {PLAN_PRICING[subscription.planCadence].label} plan active
@@ -1032,26 +1040,26 @@ export function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => setSubModalOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tabular-nums cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-bold tabular-nums cursor-pointer ${
                   triesLeft === 0
-                    ? 'border-[#DC2626]/40 bg-[#DC2626]/10 text-[#B91C1C] dark:text-[#FCA5A5]'
+                    ? 'border-transparent bg-[var(--accent-danger-soft)] text-[var(--accent-danger)]'
                     : triesLeft === 1
-                      ? 'border-[#EAB308]/60 bg-[#EAB308]/15 text-[#92400E] dark:text-[#FDE68A]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)]'
+                      ? 'border-transparent bg-[#CCFF33] text-[#111418]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-[var(--shadow-soft)]'
                 }`}
               >
-                <Coins className="w-3.5 h-3.5 text-[#CA8A04] dark:text-[#EAB308]" />
+                <Coins className="w-3.5 h-3.5" />
                 {trialHeaderLabel}
               </button>
             )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setDemoOpen(true)}
               title="Watch Demo Walkthrough"
               aria-label="Watch Demo Walkthrough"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-xs font-medium text-[var(--text-secondary)] hover:text-[#EAB308] hover:border-[#EAB308] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] transition-colors cursor-pointer"
             >
               <PlayCircle className="w-3.5 h-3.5" />
               Demo
@@ -1059,7 +1067,7 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={onGoHelp}
-              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel)] transition-colors cursor-pointer"
             >
               Help &amp; Guides
             </button>
@@ -1068,17 +1076,17 @@ export function WorkspaceShell({
         </div>
 
         {/* Mobile Header */}
-        <header className="lg:hidden bg-[#101E32] text-white h-14 px-3 sm:px-4 flex items-center justify-between gap-2 sticky top-0 z-30 w-full max-w-full overflow-hidden" data-export-ignore="true">
+        <header className="lg:hidden bg-[var(--bg-panel)] border-b border-[var(--border-hairline)] text-[var(--text-primary)] h-14 px-3 sm:px-4 flex items-center justify-between gap-2 sticky top-0 z-30 w-full max-w-full overflow-hidden" data-export-ignore="true">
           <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="p-2 -ml-1.5 hover:bg-white/10 rounded-lg cursor-pointer shrink-0"
+              className="p-2 -ml-1.5 hover:bg-[var(--bg-panel-subtle)] rounded-full cursor-pointer shrink-0"
               aria-label="Open navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <BrandMark variant="light" className="gap-2" />
+            <BrandMark className="gap-2" />
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
@@ -1086,7 +1094,7 @@ export function WorkspaceShell({
               onClick={() => setDemoOpen(true)}
               title="Watch Demo Walkthrough"
               aria-label="Watch Demo Walkthrough"
-              className="p-1.5 rounded-lg text-[#CBD5E1] hover:text-[#EAB308] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              className="p-1.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] transition-colors cursor-pointer shrink-0"
             >
               <PlayCircle className="w-4 h-4" />
             </button>
@@ -1094,7 +1102,7 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => setSubModalOpen(true)}
-              className="text-[11px] tabular-nums text-[#EAB308] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 py-1 rounded-full bg-[#CCFF33] text-[#111418] text-[11px] tabular-nums font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
               {isSubscribed ? 'PRO' : `${triesLeft}/${TRIAL_TOTAL_TRIES} (${wallet.balance}p)`}
             </button>
@@ -1102,18 +1110,34 @@ export function WorkspaceShell({
         </header>
 
         <main ref={dashboardRef} className="flex-1 p-4 sm:p-8 max-w-7xl w-full min-w-0 mx-auto">
+          {!loading && loadError && (
+            <div
+              data-export-ignore="true"
+              className="mb-5 p-4 rounded-3xl bg-[var(--accent-danger-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--accent-danger)]"
+            >
+              <span className="font-semibold">{loadError}</span>
+              <button
+                type="button"
+                onClick={() => setReloadNonce((n) => n + 1)}
+                className="px-4 py-2 text-xs font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] shrink-0 cursor-pointer"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
           {!loading && !isSubscribed && triesLeft === 1 && (
             <div
               data-export-ignore="true"
-              className="mb-5 p-4 rounded-xl bg-[#EAB308]/12 border border-[#EAB308]/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#92400E] dark:text-[#FDE68A]"
+              className="mb-5 p-4 rounded-3xl bg-[#CCFF33] text-[#111418] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-[var(--shadow-soft)]"
             >
-              <span className="font-medium">
+              <span className="font-semibold">
                 Warning: <strong>{trialHeaderLabel}</strong>. Your next completed tax calculation will use your final free try.
               </span>
               <button
                 type="button"
                 onClick={() => setSubModalOpen(true)}
-                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] shrink-0 cursor-pointer"
+                className="px-4 py-2 text-xs font-bold rounded-full bg-[#111418] text-white shrink-0 cursor-pointer"
               >
                 View plans
               </button>
@@ -1123,15 +1147,15 @@ export function WorkspaceShell({
           {!loading && trialExhausted && (
             <div
               data-export-ignore="true"
-              className="mb-5 p-4 rounded-xl bg-[#DC2626]/10 border border-[#DC2626]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#991B1B] dark:text-[#FCA5A5]"
+              className="mb-5 p-4 rounded-3xl bg-[var(--accent-danger-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--accent-danger)]"
             >
-              <span className="font-semibold">
+              <span className="font-bold">
                 You&apos;ve used your 3 free tries. Choose a plan to continue.
               </span>
               <button
                 type="button"
                 onClick={() => setSubModalOpen(true)}
-                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] shrink-0 cursor-pointer"
+                className="px-4 py-2 text-xs font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] shrink-0 cursor-pointer"
               >
                 View plans
               </button>
@@ -1140,13 +1164,13 @@ export function WorkspaceShell({
 
           {loading ? (
             <div className="space-y-6 animate-pulse">
-              <div className="h-8 w-56 bg-[var(--bg-panel-subtle)] rounded-lg" />
+              <div className="h-8 w-56 bg-[var(--bg-panel-subtle)] rounded-full" />
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-28 bg-[var(--bg-panel)] rounded-xl border border-[var(--border-hairline)]" />
+                  <div key={i} className="h-28 bg-[var(--bg-panel)] rounded-3xl border border-[var(--border-hairline)]" />
                 ))}
               </div>
-              <div className="h-80 bg-[var(--bg-panel)] rounded-2xl border border-[var(--border-hairline)]" />
+              <div className="h-80 bg-[var(--bg-panel)] rounded-3xl border border-[var(--border-hairline)]" />
             </div>
           ) : (
             <>
@@ -1268,20 +1292,20 @@ export function WorkspaceShell({
         </main>
       </div>
 
-      {/* Lightweight Signal Gold Hovering AI FAB — lazy-loads drawer strictly on click */}
+      {/* Floating AI Assistant FAB */}
       {!aiOpen && (
         <div data-export-ignore="true" className="fixed bottom-6 right-6 z-50">
           <span
             aria-hidden="true"
-            className="fab-ring-pulse absolute inset-0 rounded-full border-2 border-[#EAB308] pointer-events-none"
+            className="fab-ring-pulse absolute inset-0 rounded-full bg-[#CCFF33]/50 pointer-events-none"
           />
           <button
             type="button"
             onClick={() => setAiOpen(true)}
             aria-label="Open Noryva AI Assistant"
-            className="relative w-13 h-13 rounded-full bg-[var(--bg-panel)] text-[var(--text-primary)] border-2 border-[#EAB308] flex items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer"
+            className="relative w-13 h-13 rounded-full bg-[#CCFF33] text-[#111418] shadow-[var(--shadow-hover)] flex items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer"
           >
-            <MessageSquareText className="w-5 h-5 text-[#EAB308]" />
+            <MessageSquareText className="w-5 h-5" />
           </button>
         </div>
       )}
@@ -1337,7 +1361,7 @@ export function WorkspaceShell({
       {toast && (
         <div
           data-export-ignore="true"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] bg-[#141A22] text-[#F1F5F9] text-xs font-medium px-4 py-2.5 rounded-lg shadow-xl border border-[#EAB308]/40 text-center"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] bg-[#111418] text-white text-xs font-semibold px-5 py-3 rounded-full shadow-xl text-center"
         >
           {toast}
         </div>

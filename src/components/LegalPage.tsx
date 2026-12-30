@@ -36,7 +36,7 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               onClick={(e) => handleLink(e, '/privacy')}
               className={`hidden sm:inline text-xs font-medium transition-colors ${
                 isPrivacy
-                  ? 'text-[var(--text-primary)] underline decoration-[#EAB308] underline-offset-4'
+                  ? 'text-[var(--text-primary)] underline underline-offset-4'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -47,7 +47,7 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               onClick={(e) => handleLink(e, '/terms')}
               className={`hidden sm:inline text-xs font-medium transition-colors ${
                 !isPrivacy
-                  ? 'text-[var(--text-primary)] underline decoration-[#EAB308] underline-offset-4'
+                  ? 'text-[var(--text-primary)] underline underline-offset-4'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -67,7 +67,7 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
       </header>
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-        <div className="border-t-2 border-[#EAB308] pt-6 mb-8">
+        <div className="border-t-2 border-[var(--text-primary)] pt-6 mb-8">
           <p className="eyebrow-label mb-2">Noryva Legal</p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)]">
             {isPrivacy ? 'Privacy Policy' : 'Terms of Service'}
@@ -293,7 +293,7 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 Michael Omotayo (Noryva), Lagos, Nigeria
               </p>
               <p className="font-medium text-[var(--text-primary)]">
-                <a href="mailto:ayomidelee11@gmail.com" className="underline decoration-[#EAB308] underline-offset-4">
+                <a href="mailto:ayomidelee11@gmail.com" className="underline underline-offset-4">
                   ayomidelee11@gmail.com
                 </a>
               </p>
@@ -365,7 +365,7 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 on request by email at{' '}
                 <a
                   href="mailto:ayomidelee11@gmail.com"
-                  className="underline decoration-[#EAB308] underline-offset-4"
+                  className="underline underline-offset-4"
                 >
                   ayomidelee11@gmail.com
                 </a>
@@ -473,7 +473,7 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 Michael Omotayo (Noryva), Lagos, Nigeria
               </p>
               <p className="font-medium text-[var(--text-primary)]">
-                <a href="mailto:ayomidelee11@gmail.com" className="underline decoration-[#EAB308] underline-offset-4">
+                <a href="mailto:ayomidelee11@gmail.com" className="underline underline-offset-4">
                   ayomidelee11@gmail.com
                 </a>
               </p>

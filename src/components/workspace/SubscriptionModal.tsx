@@ -78,11 +78,11 @@ export function SubscriptionModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
-      <div className="bg-[var(--bg-panel)] rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-[var(--border-hairline)] shadow-2xl overflow-hidden">
-        <div className="bg-[#101E32] dark:bg-[#0B0F14] text-white px-6 py-5 flex items-center justify-between shrink-0 border-b border-white/10">
+      <div className="bg-[var(--bg-panel)] rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-[var(--border-hairline)] shadow-2xl overflow-hidden">
+        <div className="bg-[#111418] dark:bg-[#0D1326] text-white px-6 py-5 flex items-center justify-between shrink-0 border-b border-white/10">
           <div>
-            <h2 className="font-display text-lg font-bold">Subscription &amp; Free Tries</h2>
-            <p className="text-xs text-[#CBD5E1] mt-0.5">
+            <h2 className="font-display text-lg font-extrabold">Subscription &amp; Free Tries</h2>
+            <p className="text-xs text-[#AEB6D0] mt-0.5">
               {isSubscribed && subscription
                 ? `Active · ${PLAN_PRICING[subscription.planCadence].label} · Expires ${formatDateShort(subscription.renewalDate.slice(0, 10))}`
                 : isExpired && subscription
@@ -93,21 +93,21 @@ export function SubscriptionModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[#CBD5E1] hover:bg-white/10 rounded-lg cursor-pointer"
+            className="p-2 text-[#AEB6D0] hover:bg-white/10 rounded-full cursor-pointer"
             aria-label="Close subscription modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-6 pt-4 border-b border-[var(--border-hairline)] flex items-center gap-2 shrink-0">
+        <div className="px-6 py-3 border-b border-[var(--border-hairline)] flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setTab('plans')}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+            className={`px-4 py-1.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
               tab === 'plans'
-                ? 'border-[#EAB308] text-[var(--text-primary)]'
-                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[#CCFF33] text-[#111418]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)]'
             }`}
           >
             Plans
@@ -115,10 +115,10 @@ export function SubscriptionModal({
           <button
             type="button"
             onClick={() => setTab('ledger')}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+            className={`px-4 py-1.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
               tab === 'ledger'
-                ? 'border-[#EAB308] text-[var(--text-primary)]'
-                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[#CCFF33] text-[#111418]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)]'
             }`}
           >
             Points Ledger ({creditLedger.length})
@@ -127,7 +127,7 @@ export function SubscriptionModal({
 
         <div className="p-6 overflow-y-auto space-y-5">
           {isExpired && subscription && (
-            <div className="p-4 rounded-xl bg-[#EAB308]/10 border border-[#EAB308]/35 text-xs text-[#92400E] dark:text-[#FDE68A]">
+            <div className="p-4 rounded-2xl bg-[#CCFF33] text-[#111418] text-xs font-semibold">
               Your {PLAN_PRICING[subscription.planCadence].label} plan expired on{' '}
               {formatDateShort(subscription.renewalDate.slice(0, 10))}. Paid features are locked
               until you choose a plan again.
@@ -135,13 +135,13 @@ export function SubscriptionModal({
           )}
 
           {!isSubscribed && !isExpired && triesLeft === 0 && (
-            <div className="p-4 rounded-xl bg-[#EAB308]/10 border border-[#EAB308]/35 text-xs text-[#92400E] dark:text-[#FDE68A]">
+            <div className="p-4 rounded-2xl bg-[var(--accent-danger-soft)] text-xs font-semibold text-[var(--accent-danger)]">
               You&apos;ve used your 3 free tries. Choose a plan to continue.
             </div>
           )}
 
           {!isSubscribed && initialPlan && (
-            <div className="p-3.5 rounded-xl bg-[#3478F6]/10 border border-[#3478F6]/30 text-xs text-[var(--text-primary)]">
+            <div className="p-3.5 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-xs text-[var(--text-primary)]">
               Selected plan: <strong>{PLAN_PRICING[initialPlan].label}</strong> ($
               {PLAN_PRICING[initialPlan].priceUsd} {PLAN_PRICING[initialPlan].periodLabel}). Click{' '}
               <strong>{PLAN_CARD_META[initialPlan].ctaLabel}</strong> below to continue to Paystack
@@ -150,14 +150,14 @@ export function SubscriptionModal({
           )}
 
           {paystackConfig && paystackConfig.mode === 'test' && (
-            <div className="p-3 rounded-xl bg-[var(--bg-surface-secondary)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)]">
+            <div className="p-3 rounded-2xl bg-[var(--bg-surface-secondary)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)]">
               Paystack is running in <strong>test mode</strong>. No real money is charged when
               testing checkout.
             </div>
           )}
 
           {paystackConfig && !paystackConfig.configured && (
-            <div className="p-3.5 rounded-xl bg-[#EAB308]/10 border border-[#EAB308]/35 text-xs text-[#92400E] dark:text-[#FDE68A]">
+            <div className="p-3.5 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-xs text-[var(--text-primary)]">
               Paystack checkout is waiting for server configuration (
               <code className="text-[11px]">PAYSTACK_SECRET_KEY</code>). Add your Paystack test
               secret key in your server environment variables to enable checkout.
@@ -165,19 +165,19 @@ export function SubscriptionModal({
           )}
 
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-[#DC2626]/10 border border-[#DC2626]/30 text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+            <div className="p-3.5 rounded-2xl bg-[var(--accent-danger-soft)] text-xs font-medium text-[var(--accent-danger)]">
               {errorMsg}
             </div>
           )}
 
           {checkoutLink && (
-            <div className="p-3.5 rounded-xl bg-[#10B981]/12 border border-[#10B981]/30 text-xs text-[var(--text-primary)] flex flex-wrap items-center justify-between gap-2">
+            <div className="p-3.5 rounded-2xl bg-[#CCFF33] text-xs font-semibold text-[#111418] flex flex-wrap items-center justify-between gap-2">
               <span>Paystack checkout opened in a new tab. Complete payment there to activate your plan.</span>
               <a
                 href={checkoutLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold underline decoration-[#EAB308] underline-offset-4"
+                className="inline-flex items-center gap-1 font-bold underline underline-offset-4"
               >
                 Open Paystack Checkout
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -197,35 +197,35 @@ export function SubscriptionModal({
                   return (
                     <div
                       key={cadence}
-                      className={`rounded-xl p-5 border flex flex-col justify-between ${
+                      className={`rounded-3xl p-5 border flex flex-col justify-between ${
                         isCurrent
-                          ? 'bg-[#10B981]/8 border-[#10B981]'
+                          ? 'bg-[#CCFF33]/25 border-[var(--border-strong)]'
                           : isSelected || isYearly
-                            ? 'bg-[var(--bg-panel-subtle)] border-2 border-[#EAB308]'
+                            ? 'bg-[var(--bg-panel-subtle)] border-[var(--border-strong)] shadow-[var(--shadow-soft)]'
                             : 'bg-[var(--bg-panel)] border-[var(--border-hairline)]'
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                          <h3 className="font-display text-base font-extrabold text-[var(--text-primary)]">
                             {plan.label}
                           </h3>
                           <div className="flex items-center gap-2">
                             {meta.badge && (
-                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#EAB308] text-[#0F172A]">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CCFF33] text-[#111418]">
                                 {meta.badge}
                               </span>
                             )}
                             {plan.savingsTag && (
-                              <span className="text-xs font-semibold text-[#10B981]">
+                              <span className="text-[11px] font-bold text-[var(--text-primary)]">
                                 {plan.savingsTag}
                               </span>
                             )}
                           </div>
                         </div>
-                        <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mb-4">
+                        <p className="font-display text-2xl font-extrabold text-[var(--text-primary)] tabular-nums mb-4">
                           ${plan.priceUsd}{' '}
-                          <span className="text-xs font-normal text-[var(--text-secondary)]">
+                          <span className="text-xs font-medium text-[var(--text-secondary)]">
                             USD {plan.periodLabel}
                           </span>
                         </p>
@@ -235,7 +235,7 @@ export function SubscriptionModal({
                               {item.comingSoon ? (
                                 <Clock className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0 mt-0.5" />
                               ) : (
-                                <Check className="w-3.5 h-3.5 text-[#10B981] shrink-0 mt-0.5" />
+                                <Check className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0 mt-0.5" />
                               )}
                               <span
                                 className={
@@ -254,10 +254,10 @@ export function SubscriptionModal({
                         type="button"
                         disabled={busyPlan !== null || isCurrent}
                         onClick={() => handleCheckout(cadence)}
-                        className={`w-full py-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${
+                        className={`w-full py-2.5 text-xs font-bold rounded-full inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed transition-opacity hover:opacity-90 ${
                           isCurrent
-                            ? 'bg-[#10B981] text-white'
-                            : 'bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A]'
+                            ? 'bg-[#CCFF33] text-[#111418]'
+                            : 'bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418]'
                         }`}
                       >
                         {busyPlan === cadence && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -269,7 +269,7 @@ export function SubscriptionModal({
               </div>
 
               <p className="flex items-start gap-1.5 text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#10B981] shrink-0 mt-0.5" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--text-primary)] shrink-0 mt-0.5" />
                 <span>
                   Payments are processed securely by Paystack. Plans activate only after server
                   webhook verification of payment, amount, and currency. Plans do not auto-renew—you
@@ -280,8 +280,8 @@ export function SubscriptionModal({
             </>
           ) : (
             <div className="space-y-3">
-              <div className="flex items-center gap-3 p-4 bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-xl text-xs">
-                <Coins className="w-5 h-5 text-[#EAB308] shrink-0" />
+              <div className="flex items-center gap-3 p-4 bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-xs">
+                <Coins className="w-5 h-5 text-[var(--text-primary)] shrink-0" />
                 <div>
                   <p className="font-semibold text-[var(--text-primary)] tabular-nums">
                     {triesLeft} of {TRIAL_TOTAL_TRIES} free {triesLeft === 1 ? 'try' : 'tries'} left ({wallet.balance} points) · Total spent: {wallet.totalSpent} points

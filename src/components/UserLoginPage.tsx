@@ -236,11 +236,11 @@ export function UserLoginPage({
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-md min-w-0 bg-[var(--bg-panel)] border border-[var(--border-hairline)] border-t-2 border-t-[#EAB308] rounded-2xl p-5 sm:p-8 space-y-5 overflow-hidden">
+        <div className="w-full max-w-md min-w-0 noryva-card p-6 sm:p-8 space-y-5 overflow-hidden">
           {mode === 'verify' ? (
             <>
               <div className="space-y-2">
-                <div className="w-11 h-11 rounded-xl bg-[#EAB308]/15 border border-[#EAB308]/40 text-[#CA8A04] dark:text-[#EAB308] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-2xl bg-[#CCFF33] text-[#111418] flex items-center justify-center">
                   <MailCheck className="w-5 h-5" />
                 </div>
                 <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
@@ -283,18 +283,18 @@ export function UserLoginPage({
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
                     placeholder="123456"
-                    className="w-full h-12 px-4 text-center text-xl font-bold tracking-[0.28em] tabular-nums bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EAB308]"
+                    className="w-full h-12 px-4 text-center text-xl font-bold tracking-[0.28em] tabular-nums bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
                   />
                 </label>
 
                 {notice && (
-                  <div className="p-3 text-xs text-[#16A34A] dark:text-[#4ADE80] bg-[#16A34A]/10 border border-[#16A34A]/25 rounded-lg">
+                  <div className="p-3 text-xs font-medium text-[#111418] bg-[#CCFF33] rounded-2xl">
                     {notice}
                   </div>
                 )}
 
                 {error && (
-                  <div className="p-3 text-xs text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/25 rounded-lg">
+                  <div className="p-3 text-xs font-medium text-[var(--accent-danger)] bg-[var(--accent-danger-soft)] rounded-2xl">
                     {error}
                   </div>
                 )}
@@ -302,7 +302,7 @@ export function UserLoginPage({
                 <button
                   type="submit"
                   disabled={loading || otpCode.length < 6}
-                  className="w-full h-11 flex items-center justify-center gap-2 bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-60 text-[#0F172A] text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                  className="w-full h-11 flex items-center justify-center gap-2 bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 disabled:opacity-60 text-sm font-bold rounded-full transition-opacity cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -346,13 +346,13 @@ export function UserLoginPage({
                 </h1>
               </div>
 
-              <div className="grid grid-cols-2 p-1 rounded-lg bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+              <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
                 <button
                   type="button"
                   onClick={() => switchMode('signin')}
-                  className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  className={`py-2 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                     mode === 'signin'
-                      ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
+                      ? 'bg-[#CCFF33] text-[#111418] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -361,9 +361,9 @@ export function UserLoginPage({
                 <button
                   type="button"
                   onClick={() => switchMode('signup')}
-                  className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  className={`py-2 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                     mode === 'signup'
-                      ? 'bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm'
+                      ? 'bg-[#CCFF33] text-[#111418] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -465,13 +465,13 @@ export function UserLoginPage({
                 )}
 
                 {notice && (
-                  <div className="p-3 text-xs text-[#16A34A] dark:text-[#4ADE80] bg-[#16A34A]/10 border border-[#16A34A]/25 rounded-lg">
+                  <div className="p-3 text-xs font-medium text-[#111418] bg-[#CCFF33] rounded-2xl">
                     {notice}
                   </div>
                 )}
 
                 {error && (
-                  <div className="p-3 text-xs text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/25 rounded-lg">
+                  <div className="p-3 text-xs font-medium text-[var(--accent-danger)] bg-[var(--accent-danger-soft)] rounded-2xl">
                     {error}
                   </div>
                 )}
@@ -479,7 +479,7 @@ export function UserLoginPage({
                 <button
                   type="submit"
                   disabled={loading || googleLoading}
-                  className="w-full h-11 flex items-center justify-center gap-2 bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-60 text-[#0F172A] text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                  className="w-full h-11 flex items-center justify-center gap-2 bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 disabled:opacity-60 text-sm font-bold rounded-full transition-opacity cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -508,14 +508,14 @@ export function UserLoginPage({
                   />
                   {googleLoading && (
                     <div className="mt-2 inline-flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EAB308]" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--text-primary)]" />
                       Signing in with Google...
                     </div>
                   )}
                 </div>
 
                 {gisError && (
-                  <div className="p-2.5 text-xs text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/25 rounded-lg text-center">
+                  <div className="p-2.5 text-xs text-[var(--accent-danger)] bg-[var(--accent-danger-soft)] rounded-2xl text-center">
                     {gisError}
                   </div>
                 )}

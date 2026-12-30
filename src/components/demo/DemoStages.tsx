@@ -58,12 +58,12 @@ function OverviewScene({ progress }: { progress: number }) {
   const bars = [42, 56, 48, 72, 64, 88, 79, 95];
 
   return (
-    <div className="w-full h-full bg-[#F7F8FA] text-[#0F172A] flex overflow-hidden font-sans select-none">
+    <div className="w-full h-full bg-[#F6F7F2] text-[#111418] flex overflow-hidden font-sans select-none">
       {/* Sidebar Rail */}
-      <div className="w-[21%] min-w-[100px] bg-[#101E32] text-white p-3.5 flex flex-col justify-between shrink-0">
+      <div className="w-[21%] min-w-[100px] bg-[#0D1326] text-white p-3.5 flex flex-col justify-between shrink-0">
         <div>
           <div className="flex items-center gap-2 mb-5">
-            <div className="w-6 h-6 rounded-md bg-[#EAB308] text-[#0F172A] font-display font-bold text-xs flex items-center justify-center">
+            <div className="w-6 h-6 rounded-lg bg-[#CCFF33] text-[#111418] font-display font-extrabold text-xs flex items-center justify-center">
               N
             </div>
             <span className="font-display text-sm font-bold tracking-tight">Noryva</span>
@@ -75,8 +75,8 @@ function OverviewScene({ progress }: { progress: number }) {
               return (
                 <div
                   key={item.label}
-                  className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11px] font-medium transition-colors duration-300 ${
-                    isAct ? 'bg-[#3478F6] text-white' : 'text-[#94A8C4]'
+                  className={`flex items-center gap-2 px-2.5 py-2 rounded-full text-[11px] font-medium transition-colors duration-300 ${
+                    isAct ? 'bg-[#CCFF33] text-[#111418] font-bold' : 'text-[#AEB6D0]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -86,13 +86,13 @@ function OverviewScene({ progress }: { progress: number }) {
             })}
           </div>
         </div>
-        <div className="rounded-lg bg-[#182B47] border border-white/10 p-2.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[#FCD34D]">
+        <div className="rounded-2xl bg-[#18213F] border border-white/10 p-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[#CCFF33]">
             <Coins className="w-3 h-3" />
-            <span>60 Trial Points</span>
+            <span>3 Free Tries</span>
           </div>
-          <div className="w-full h-1 bg-white/10 rounded-full mt-1.5 overflow-hidden">
-            <div className="w-4/5 h-full bg-[#3478F6] rounded-full" />
+          <div className="w-full h-1.5 bg-white/10 rounded-full mt-1.5 overflow-hidden">
+            <div className="w-4/5 h-full bg-[#CCFF33] rounded-full" />
           </div>
         </div>
       </div>
@@ -101,14 +101,14 @@ function OverviewScene({ progress }: { progress: number }) {
       <div className="flex-1 p-4 sm:p-5 flex flex-col gap-3.5 min-w-0">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.12em] text-[#64748B] font-semibold">
+            <p className="text-[10px] uppercase tracking-[0.12em] text-[#5B616E] font-semibold">
               Primary Currency · NGN (₦)
             </p>
-            <h3 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#0F172A]">
+            <h3 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#111418]">
               Financial Overview
             </h3>
           </div>
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-md bg-white border border-[#E2E8F0] text-[#0F172A]">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold px-3 py-1 rounded-full bg-white shadow-sm text-[#111418]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
             {new Date().getFullYear()} Tax Year
           </div>
@@ -117,22 +117,22 @@ function OverviewScene({ progress }: { progress: number }) {
         {/* KPI Strip */}
         <div className="grid grid-cols-3 gap-2.5">
           {[
-            { label: 'Total Income', value: formatNgn(revenue), delta: '+14.2%', color: 'text-[#10B981]', bar: 'bg-[#10B981]' },
-            { label: 'Expenses', value: formatNgn(expenses), delta: '-4.8%', color: 'text-[#3478F6]', bar: 'bg-[#3478F6]' },
-            { label: 'Net Cash Flow', value: formatNgn(net), delta: '+21.6%', color: 'text-[#EAB308]', bar: 'bg-[#EAB308]' },
+            { label: 'Total Income', value: formatNgn(revenue), delta: '+14.2%', color: 'text-[#059669]', bar: 'bg-[#111418]' },
+            { label: 'Expenses', value: formatNgn(expenses), delta: '-4.8%', color: 'text-[#C4211D]', bar: 'bg-[#C4211D]' },
+            { label: 'Net Cash Flow', value: formatNgn(net), delta: '+21.6%', color: 'text-[#111418]', bar: 'bg-[#CCFF33]' },
           ].map((kpi) => (
             <div
               key={kpi.label}
-              className="bg-white border border-[#E2E8F0] rounded-xl p-3 flex flex-col justify-between"
+              className="bg-white rounded-2xl p-3 flex flex-col justify-between shadow-sm"
             >
-              <div className="flex items-center justify-between text-[10px] text-[#64748B]">
+              <div className="flex items-center justify-between text-[10px] text-[#5B616E]">
                 <span className="truncate">{kpi.label}</span>
                 <span className={`font-semibold tabular-nums ${kpi.color}`}>{kpi.delta}</span>
               </div>
-              <p className="font-display text-xs sm:text-sm font-bold tabular-nums text-[#0F172A] mt-1.5 truncate">
+              <p className="font-display text-xs sm:text-sm font-bold tabular-nums text-[#111418] mt-1.5 truncate">
                 {kpi.value}
               </p>
-              <div className="mt-2 h-1 w-full bg-[#E8EDF4] rounded-full overflow-hidden">
+              <div className="mt-2 h-1.5 w-full bg-[#F0F2EA] rounded-full overflow-hidden">
                 <div className={`h-full ${kpi.bar} rounded-full transition-all duration-300`} style={{ width: `${Math.round(revRatio * 86)}%` }} />
               </div>
             </div>
@@ -141,17 +141,17 @@ function OverviewScene({ progress }: { progress: number }) {
 
         {/* Charts Row */}
         <div className="flex-1 grid grid-cols-5 gap-2.5 min-h-0">
-          <div className="col-span-3 bg-white border border-[#E2E8F0] rounded-xl p-3.5 flex flex-col">
+          <div className="col-span-3 bg-white rounded-2xl p-3.5 flex flex-col shadow-sm">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-semibold text-[#0F172A]">Monthly Cash Flow</span>
-              <span className="text-[10px] text-[#64748B]">Jan – Aug</span>
+              <span className="text-[11px] font-semibold text-[#111418]">Monthly Cash Flow</span>
+              <span className="text-[10px] text-[#5B616E]">Jan – Aug</span>
             </div>
             <div className="flex-1 flex items-end gap-2 pt-2">
               {bars.map((h, i) => (
                 <div key={i} className="flex-1 h-full flex items-end">
                   <div
-                    className={`w-full rounded-t-md transition-all duration-500 ${
-                      i === bars.length - 1 ? 'bg-[#EAB308]' : 'bg-[#2563EB]/85'
+                    className={`w-full rounded-t-lg transition-all duration-500 ${
+                      i === bars.length - 1 ? 'bg-[#CCFF33]' : 'bg-[#111418]/85'
                     }`}
                     style={{ height: `${Math.max(12, Math.round(h * clamp((progress + 0.1) * 1.6)))}%` }}
                   />
@@ -160,9 +160,9 @@ function OverviewScene({ progress }: { progress: number }) {
             </div>
           </div>
 
-          <div className="col-span-2 bg-[#101E32] text-white rounded-xl p-3.5 flex flex-col justify-between">
+          <div className="col-span-2 bg-[#0D1326] text-white rounded-2xl p-3.5 flex flex-col justify-between">
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-[#94A8C4]">Allocation</p>
+              <p className="text-[10px] uppercase tracking-wider text-[#AEB6D0]">Allocation</p>
               <p className="text-xs font-semibold mt-0.5">Net Take-Home</p>
             </div>
             <div className="flex items-center justify-center my-1">
@@ -173,7 +173,7 @@ function OverviewScene({ progress }: { progress: number }) {
                   cy="40"
                   r="30"
                   fill="none"
-                  stroke="#10B981"
+                  stroke="#CCFF33"
                   strokeWidth="9"
                   strokeDasharray={`${Math.round(135 * revRatio)} 190`}
                 />
@@ -182,14 +182,14 @@ function OverviewScene({ progress }: { progress: number }) {
                   cy="40"
                   r="30"
                   fill="none"
-                  stroke="#EAB308"
+                  stroke="#FB7185"
                   strokeWidth="9"
                   strokeDasharray={`${Math.round(36 * revRatio)} 190`}
                   strokeDashoffset={`${-Math.round(135 * revRatio)}`}
                 />
               </svg>
             </div>
-            <p className="text-[10px] text-[#CBD5E1] tabular-nums text-center">
+            <p className="text-[10px] text-[#AEB6D0] tabular-nums text-center">
               {Math.round(69 * revRatio)}% Retained · 14.1% Est. Tax
             </p>
           </div>
@@ -233,28 +233,28 @@ function TaxScene({ progress }: { progress: number }) {
       ];
 
   return (
-    <div className="w-full h-full bg-[#F7F8FA] text-[#0F172A] p-4 sm:p-5 flex flex-col gap-3 select-none overflow-hidden">
+    <div className="w-full h-full bg-[#F6F7F2] text-[#111418] p-4 sm:p-5 flex flex-col gap-3 select-none overflow-hidden">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-black/10">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.12em] text-[#64748B] font-semibold">
+          <p className="text-[10px] uppercase tracking-[0.12em] text-[#5B616E] font-semibold">
             Excel-Style Tax Analysis Grid
           </p>
-          <h3 className="font-display text-base font-bold text-[#0F172A]">
+          <h3 className="font-display text-base font-bold text-[#111418]">
             {showUk ? `United Kingdom (GBP £) · ${new Date().getFullYear()}` : 'Nigeria (NGN ₦) · NTA 2025 Rules'}
           </h3>
         </div>
 
-        <div className="flex items-center gap-1 bg-white border border-[#E2E8F0] p-1 rounded-lg">
+        <div className="flex items-center gap-1 bg-white shadow-sm p-1 rounded-full">
           {countries.map((c) => (
             <div
               key={c.code}
-              className={`px-2 py-1 text-[10px] font-semibold rounded-md transition-colors duration-300 ${
+              className={`px-2.5 py-1 text-[10px] font-semibold rounded-full transition-colors duration-300 ${
                 c.active
                   ? c.primary
-                    ? 'bg-[#EAB308]/20 text-[#0F172A] border border-[#EAB308]'
-                    : 'bg-[#2563EB] text-white'
-                  : 'text-[#64748B]'
+                    ? 'bg-[#CCFF33] text-[#111418]'
+                    : 'bg-[#111418] text-white'
+                  : 'text-[#5B616E]'
               }`}
             >
               {c.label}
@@ -264,33 +264,33 @@ function TaxScene({ progress }: { progress: number }) {
       </div>
 
       {/* Spreadsheet Table */}
-      <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden flex-1 flex flex-col">
-        <div className="grid grid-cols-12 bg-[#E8EDF4] text-[10px] font-semibold uppercase tracking-wider text-[#64748B] px-3.5 py-2">
+      <div className="bg-white rounded-2xl shadow-sm overflow-hidden flex-1 flex flex-col">
+        <div className="grid grid-cols-12 bg-[#F0F2EA] text-[10px] font-semibold uppercase tracking-wider text-[#5B616E] px-3.5 py-2">
           <div className="col-span-5">Line Item</div>
           <div className="col-span-4">Rule Basis</div>
           <div className="col-span-3 text-right">Amount</div>
         </div>
-        <div className="divide-y divide-[#E2E8F0] flex-1">
+        <div className="divide-y divide-black/5 flex-1">
           {rows.map((r) => (
             <div
               key={r.item}
               className={`grid grid-cols-12 items-center px-3.5 py-3 text-xs transition-colors duration-300 ${
-                r.highlight ? 'bg-[#EAB308]/10 font-bold' : ''
+                r.highlight ? 'bg-[#CCFF33]/35 font-bold' : ''
               }`}
             >
-              <div className="col-span-5 font-medium text-[#0F172A] truncate">{r.item}</div>
-              <div className="col-span-4 text-[11px] text-[#64748B] truncate">{r.rule}</div>
-              <div className={`col-span-3 text-right tabular-nums ${r.highlight ? 'text-[#0F172A]' : 'text-[#334155]'}`}>
+              <div className="col-span-5 font-medium text-[#111418] truncate">{r.item}</div>
+              <div className="col-span-4 text-[11px] text-[#5B616E] truncate">{r.rule}</div>
+              <div className="col-span-3 text-right tabular-nums text-[#111418]">
                 {r.value}
               </div>
             </div>
           ))}
         </div>
-        <div className="bg-[#101E32] text-white px-3.5 py-2.5 flex items-center justify-between text-[11px]">
-          <span className="text-[#CBD5E1]">
+        <div className="bg-[#0D1326] text-white px-3.5 py-2.5 flex items-center justify-between text-[11px]">
+          <span className="text-[#AEB6D0]">
             {showUk ? `Illustrative estimate · UK-HMRC-${new Date().getFullYear()}.1` : `Zero-rate band: ₦0 – ₦800,000 · NG-NTA2025-${new Date().getFullYear()}.1`}
           </span>
-          <span className="font-semibold text-[#EAB308] tabular-nums">
+          <span className="font-semibold text-[#CCFF33] tabular-nums">
             {showUk ? 'Effective: 20.0%' : `Effective: ${((estTax / gross) * 100).toFixed(2)}%`}
           </span>
         </div>
@@ -312,10 +312,10 @@ function ExportsScene({ progress }: { progress: number }) {
   ];
 
   return (
-    <div className="w-full h-full bg-[#F7F8FA] text-[#0F172A] p-4 sm:p-5 flex flex-col gap-3.5 select-none overflow-hidden">
+    <div className="w-full h-full bg-[#F6F7F2] text-[#111418] p-4 sm:p-5 flex flex-col gap-3.5 select-none overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.12em] text-[#64748B] font-semibold">
+          <p className="text-[10px] uppercase tracking-[0.12em] text-[#5B616E] font-semibold">
             Multi-Format Exports
           </p>
           <h3 className="font-display text-base font-bold">Export Tax &amp; Ledger Reports</h3>
@@ -327,10 +327,10 @@ function ExportsScene({ progress }: { progress: number }) {
             return (
               <div
                 key={f.id}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold border transition-all duration-300 ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[10px] font-semibold transition-all duration-300 ${
                   isAct
-                    ? 'bg-[#EAB308] border-[#EAB308] text-[#0F172A] scale-[1.03]'
-                    : 'bg-white border-[#E2E8F0] text-[#475569]'
+                    ? 'bg-[#CCFF33] text-[#111418] scale-[1.03] shadow-sm'
+                    : 'bg-white text-[#5B616E] shadow-sm'
                 }`}
               >
                 <Icon className="w-3 h-3" />
@@ -342,18 +342,18 @@ function ExportsScene({ progress }: { progress: number }) {
       </div>
 
       {/* Preview Card */}
-      <div className="flex-1 bg-white border border-[#E2E8F0] rounded-xl p-4 flex flex-col justify-between">
+      <div className="flex-1 bg-white rounded-2xl shadow-sm p-4 flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
+          <div className="flex items-center justify-between pb-3 border-b border-black/10">
             <div>
-              <p className="font-display text-sm font-bold text-[#0F172A]">
+              <p className="font-display text-sm font-bold text-[#111418]">
                 Noryva_Tax_Summary_NG_{new Date().getFullYear()}.{activeFmt}
               </p>
-              <p className="text-[11px] text-[#64748B] mt-0.5">
+              <p className="text-[11px] text-[#5B616E] mt-0.5">
                 Jurisdiction: Nigeria (NG) · Currency: NGN (₦) · Tax Year: {new Date().getFullYear()}
               </p>
             </div>
-            <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#10B981]">
+            <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669]">
               <Check className="w-3.5 h-3.5" />
               Ready
             </div>
@@ -366,21 +366,21 @@ function ExportsScene({ progress }: { progress: number }) {
               return (
                 <div
                   key={f.id}
-                  className={`p-3 rounded-lg border transition-colors duration-300 ${
-                    isAct ? 'border-[#2563EB] bg-[#2563EB]/5' : 'border-[#E2E8F0] bg-[#F7F8FA]'
+                  className={`p-3 rounded-2xl transition-colors duration-300 ${
+                    isAct ? 'bg-[#111418] text-white' : 'bg-[#F6F7F2] text-[#111418]'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 mb-2 ${isAct ? 'text-[#2563EB]' : 'text-[#64748B]'}`} />
-                  <p className="text-[11px] font-semibold text-[#0F172A]">{f.label}</p>
-                  <p className="text-[10px] text-[#64748B] mt-0.5">{f.note}</p>
+                  <Icon className={`w-4 h-4 mb-2 ${isAct ? 'text-[#CCFF33]' : 'text-[#5B616E]'}`} />
+                  <p className="text-[11px] font-semibold">{f.label}</p>
+                  <p className={`text-[10px] mt-0.5 ${isAct ? 'text-[#AEB6D0]' : 'text-[#5B616E]'}`}>{f.note}</p>
                 </div>
               );
             })}
           </div>
         </div>
 
-        <div className="pt-3 border-t border-[#E2E8F0] flex items-center gap-2 text-[10px] text-[#64748B]">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+        <div className="pt-3 border-t border-black/10 flex items-center gap-2 text-[10px] text-[#5B616E]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#059669] shrink-0" />
           <span>Automatically includes non-advisory estimate disclaimer and active rule version.</span>
         </div>
       </div>
@@ -396,18 +396,18 @@ function SubscriptionScene({ progress }: { progress: number }) {
   const selected = progress < 0.45 ? 'monthly' : 'yearly';
 
   return (
-    <div className="w-full h-full bg-[#F7F8FA] text-[#0F172A] p-4 sm:p-5 flex flex-col gap-3 select-none overflow-hidden">
-      <div className="flex items-center justify-between bg-[#101E32] text-white rounded-xl px-4 py-3">
+    <div className="w-full h-full bg-[#F6F7F2] text-[#111418] p-4 sm:p-5 flex flex-col gap-3 select-none overflow-hidden">
+      <div className="flex items-center justify-between bg-[#0D1326] text-white rounded-2xl px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <Wallet className="w-4 h-4 text-[#EAB308]" />
+          <Wallet className="w-4 h-4 text-[#CCFF33]" />
           <div>
-            <p className="text-xs font-semibold">Free Trial Credit Wallet</p>
-            <p className="text-[10px] text-[#94A8C4]">Includes AI queries, exports &amp; tax runs</p>
+            <p className="text-xs font-semibold">3 Free Tries Wallet</p>
+            <p className="text-[10px] text-[#AEB6D0]">60 points · 20 points per tax calculation</p>
           </div>
         </div>
         <div className="text-right">
-          <p className="font-display text-sm font-bold tabular-nums text-[#EAB308]">60 / 60 pts</p>
-          <p className="text-[10px] text-[#94A8C4]">Active on signup</p>
+          <p className="font-display text-sm font-bold tabular-nums text-[#CCFF33]">60 / 60 pts</p>
+          <p className="text-[10px] text-[#AEB6D0]">Active on signup</p>
         </div>
       </div>
 
@@ -418,27 +418,27 @@ function SubscriptionScene({ progress }: { progress: number }) {
           return (
             <div
               key={cadence}
-              className={`rounded-xl p-3 flex flex-col justify-between border transition-all duration-300 ${
+              className={`rounded-2xl p-3 flex flex-col justify-between transition-all duration-300 shadow-sm ${
                 isSel
-                  ? 'bg-white border-[#EAB308] border-t-2 border-t-[#EAB308] shadow-sm scale-[1.02]'
-                  : 'bg-white border-[#E2E8F0]'
+                  ? 'bg-[#111418] text-white scale-[1.02]'
+                  : 'bg-white text-[#111418]'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-1">
-                  <p className="text-[11px] font-bold text-[#0F172A]">{plan.label}</p>
+                  <p className="text-[11px] font-bold">{plan.label}</p>
                   {plan.savingsTag && (
-                    <span className="text-[9px] font-semibold text-[#10B981]">{plan.savingsTag}</span>
+                    <span className={`text-[9px] font-semibold ${isSel ? 'text-[#CCFF33]' : 'text-[#059669]'}`}>{plan.savingsTag}</span>
                   )}
                 </div>
-                <p className="font-display text-xl font-bold tabular-nums text-[#0F172A] mt-2">
+                <p className="font-display text-xl font-bold tabular-nums mt-2">
                   ${plan.priceUsd}
                 </p>
-                <p className="text-[10px] text-[#64748B]">{plan.periodLabel}</p>
+                <p className={`text-[10px] ${isSel ? 'text-[#AEB6D0]' : 'text-[#5B616E]'}`}>{plan.periodLabel}</p>
               </div>
               <div
-                className={`mt-3 w-full py-1.5 rounded-md text-center text-[10px] font-semibold ${
-                  isSel ? 'bg-[#EAB308] text-[#0F172A]' : 'bg-[#F7F8FA] text-[#475569] border border-[#E2E8F0]'
+                className={`mt-3 w-full py-1.5 rounded-full text-center text-[10px] font-bold ${
+                  isSel ? 'bg-[#CCFF33] text-[#111418]' : 'bg-[#F6F7F2] text-[#111418]'
                 }`}
               >
                 {isSel ? 'Selected Plan' : 'Choose'}
@@ -448,7 +448,7 @@ function SubscriptionScene({ progress }: { progress: number }) {
         })}
       </div>
 
-      <p className="text-[10px] text-[#64748B] text-center">
+      <p className="text-[10px] text-[#5B616E] text-center">
         All-Access plans unlock unlimited AI reviews, exports, and multi-jurisdiction rules. Switch anytime.
       </p>
     </div>
@@ -468,51 +468,51 @@ function AssistantScene({ progress }: { progress: number }) {
   const shownAnswer = showAnswer ? answer.slice(0, Math.round(answer.length * clamp((progress - 0.48) / 0.36))) : '';
 
   return (
-    <div className="w-full h-full bg-[#F7F8FA] text-[#0F172A] flex overflow-hidden select-none">
+    <div className="w-full h-full bg-[#F6F7F2] text-[#111418] flex overflow-hidden select-none">
       {/* Background workspace hint */}
       <div className="flex-1 p-5 hidden sm:flex flex-col justify-between opacity-55">
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-[#64748B] font-semibold">Active Workspace</p>
+          <p className="text-[10px] uppercase tracking-wider text-[#5B616E] font-semibold">Active Workspace</p>
           <p className="font-display text-lg font-bold mt-1">₦12,000,000 Gross · NG {yr}</p>
         </div>
         <div className="space-y-2">
           {[72, 48, 86, 62].map((w, i) => (
-            <div key={i} className="h-7 bg-white border border-[#E2E8F0] rounded-lg px-3 flex items-center">
-              <div className="h-2 bg-[#CBD5E1] rounded-full" style={{ width: `${w}%` }} />
+            <div key={i} className="h-7 bg-white rounded-xl px-3 flex items-center shadow-sm">
+              <div className="h-2 bg-[#D7DBD0] rounded-full" style={{ width: `${w}%` }} />
             </div>
           ))}
         </div>
       </div>
 
       {/* AI Assistant Drawer */}
-      <div className="w-full sm:w-[62%] bg-white border-l border-[#E2E8F0] p-4 flex flex-col justify-between">
+      <div className="w-full sm:w-[62%] bg-white border-l border-black/10 p-4 flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between pb-2.5 border-b border-[#E2E8F0]">
+          <div className="flex items-center justify-between pb-2.5 border-b border-black/10">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full bg-[#101E32] text-[#EAB308] flex items-center justify-center">
+              <div className="w-7 h-7 rounded-full bg-[#CCFF33] text-[#111418] flex items-center justify-center">
                 <MessageSquareText className="w-3.5 h-3.5" />
               </div>
               <div>
-                <p className="text-xs font-bold text-[#0F172A]">Noryva Guided Assistant</p>
-                <p className="text-[10px] text-[#64748B]">Grounded · NG-NTA2025-{yr}.1</p>
+                <p className="text-xs font-bold text-[#111418]">Noryva Guided Assistant</p>
+                <p className="text-[10px] text-[#5B616E]">Grounded · NG-NTA2025-{yr}.1</p>
               </div>
             </div>
-            <Sparkles className="w-4 h-4 text-[#EAB308]" />
+            <Sparkles className="w-4 h-4 text-[#111418]" />
           </div>
 
           <div className="space-y-3 mt-3">
             {typedLen > 0 && (
-              <div className="ml-auto max-w-[88%] rounded-xl rounded-br-sm bg-[#2563EB] text-white px-3 py-2 text-[11px] leading-relaxed">
+              <div className="ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-[#111418] text-white px-3 py-2 text-[11px] leading-relaxed">
                 {question.slice(0, typedLen)}
                 {typedLen < question.length && <span className="animate-pulse">|</span>}
               </div>
             )}
 
             {showAnswer && (
-              <div className="mr-auto max-w-[94%] rounded-xl rounded-bl-sm bg-[#F7F8FA] border border-[#E2E8F0] text-[#0F172A] px-3 py-2.5 text-[11px] leading-relaxed">
+              <div className="mr-auto max-w-[94%] rounded-2xl rounded-bl-sm bg-[#F6F7F2] text-[#111418] px-3 py-2.5 text-[11px] leading-relaxed">
                 <p>{shownAnswer}</p>
-                <p className="text-[9px] text-[#64748B] mt-2 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-[#10B981]" />
+                <p className="text-[9px] text-[#5B616E] mt-2 flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3 text-[#059669]" />
                   Illustrative estimate · Not legal advice · 12 records analysed
                 </p>
               </div>
@@ -520,10 +520,10 @@ function AssistantScene({ progress }: { progress: number }) {
           </div>
         </div>
 
-        <div className="pt-2.5 border-t border-[#E2E8F0]">
-          <div className="h-9 rounded-lg bg-[#F7F8FA] border border-[#E2E8F0] px-3 flex items-center justify-between text-[11px] text-[#94A3B8]">
+        <div className="pt-2.5 border-t border-black/10">
+          <div className="h-9 rounded-full bg-[#F6F7F2] px-3.5 flex items-center justify-between text-[11px] text-[#5B616E]">
             <span>Ask about your records or tax reliefs...</span>
-            <span className="text-[10px] font-semibold text-[#EAB308]">Send</span>
+            <span className="text-[10px] font-bold text-[#111418]">Send</span>
           </div>
         </div>
       </div>
@@ -543,11 +543,11 @@ function RecapScene({ progress }: { progress: number }) {
   ];
 
   return (
-    <div className="w-full h-full bg-[#101E32] text-white p-6 sm:p-8 flex flex-col items-center justify-center text-center select-none">
-      <div className="w-11 h-11 rounded-xl bg-[#EAB308] text-[#0F172A] font-display font-bold text-xl flex items-center justify-center mb-4">
+    <div className="w-full h-full bg-[#0D1326] text-white p-6 sm:p-8 flex flex-col items-center justify-center text-center select-none">
+      <div className="w-11 h-11 rounded-2xl bg-[#CCFF33] text-[#111418] font-display font-extrabold text-xl flex items-center justify-center mb-4">
         N
       </div>
-      <p className="text-[10px] uppercase tracking-[0.16em] text-[#EAB308] font-semibold mb-1.5">
+      <p className="text-[10px] uppercase tracking-[0.16em] text-[#CCFF33] font-semibold mb-1.5">
         Financial Clarity, Built for the World
       </p>
       <h3 className="font-display text-xl sm:text-2xl font-bold tracking-tight max-w-md mb-5">
@@ -560,11 +560,11 @@ function RecapScene({ progress }: { progress: number }) {
           return (
             <div
               key={text}
-              className={`flex items-start gap-2 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-[11px] text-[#E2E8F0] transition-all duration-500 ${
+              className={`flex items-start gap-2 rounded-2xl bg-[#18213F] border border-white/10 px-3 py-2 text-[11px] text-[#E6EBF5] transition-all duration-500 ${
                 visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
               }`}
             >
-              <Check className="w-3.5 h-3.5 text-[#10B981] shrink-0 mt-0.5" />
+              <Check className="w-3.5 h-3.5 text-[#CCFF33] shrink-0 mt-0.5" />
               <span>{text}</span>
             </div>
           );

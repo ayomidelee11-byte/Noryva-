@@ -65,7 +65,7 @@ function resolveRoute(): RoutePath {
 function RouteFallback() {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center">
-      <Loader2 className="w-6 h-6 animate-spin text-[#EAB308]" />
+      <Loader2 className="w-6 h-6 animate-spin text-[var(--text-primary)]" />
     </div>
   );
 }
@@ -408,7 +408,7 @@ function NoryvaApp() {
     if (!authReady || provisioning) {
       return (
         <div className="min-h-screen bg-[var(--bg-canvas)] flex flex-col items-center justify-center gap-3 text-[var(--text-primary)]">
-          <Loader2 className="w-7 h-7 animate-spin text-[#EAB308]" />
+          <Loader2 className="w-7 h-7 animate-spin text-[var(--text-primary)]" />
           <p className="text-sm font-medium">Loading your Noryva workspace...</p>
         </div>
       );

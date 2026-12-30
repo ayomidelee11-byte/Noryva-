@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
   Download,
   FileImage,
@@ -9,6 +11,7 @@ import {
   FileText,
   Loader2,
   Plus,
+  Search,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -27,7 +30,8 @@ import {
   type SparklineKpiItem,
 } from '@/src/components/charts/TaxAnalyticsCharts';
 import { buildMultiCountryColumns } from '@/src/components/charts/chartData';
-import { CURRENCY_LIST, convertCurrency, formatCurrency } from '@/src/lib/currency';
+import { CountUpNumber } from '@/src/components/motion/MotionPrimitives';
+import { CURRENCY_LIST, convertCurrency, formatCurrency, formatDateShort } from '@/src/lib/currency';
 import { mapCountryToProfileCode } from '@/src/lib/taxProfiles';
 import type {
   CurrencyCode,
@@ -56,6 +60,20 @@ interface OverviewViewProps {
 
 type ColumnMode = 'monthly' | 'countries';
 
+function miniSparkPath(points: number[]): string {
+  if (points.length < 2) return 'M 0 14 L 72 14';
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const range = max - min || 1;
+  return points
+    .map((p, i) => {
+      const x = (i / (points.length - 1)) * 72;
+      const y = 24 - ((p - min) / range) * 18;
+      return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(' ');
+}
+
 export function OverviewView({
   profile,
   reportingCurrency,
@@ -74,8 +92,11 @@ export function OverviewView({
 }: OverviewViewProps) {
   const [columnMode, setColumnMode] = useState<ColumnMode>('monthly');
   const [seeding, setSeeding] = useState(false);
+  const [txQuery, setTxQuery] = useState('');
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   const monthCount = 6;
+  const firstName = (profile.displayName || 'there').trim().split(/\s+/)[0] || 'there';
 
   const totalIncome = useMemo(
     () => income.reduce((sum, i) => sum + convertCurrency(i.amount, i.currency, reportingCurrency), 0),
@@ -131,7 +152,58 @@ export function OverviewView({
     }));
   }, [income, expenses, reportingCurrency, monthCount]);
 
-  // Month-over-month spend change insight
+  // Inline mini trend series for Income, Expenses, Estimated Tax cards
+  const incomeTrendPoints = useMemo(() => {
+    const pts = chartData.map((b) => b.income);
+    return pts.some((p) => p > 0) ? pts : [0, 0, 0, 0, 0, 0];
+  }, [chartData]);
+
+  const expenseTrendPoints = useMemo(() => {
+    const pts = chartData.map((b) => b.expenses);
+    return pts.some((p) => p > 0) ? pts : [0, 0, 0, 0, 0, 0];
+  }, [chartData]);
+
+  const taxTrendPoints = useMemo(() => {
+    const rate = taxEstimate.effectiveRate / 100;
+    const pts = chartData.map((b) => Math.max(0, b.income * rate));
+    return pts.some((p) => p > 0) ? pts : [0, 0, 0, 0, 0, 0];
+  }, [chartData, taxEstimate.effectiveRate]);
+
+  // Combined searchable recent transactions list
+  const recentTransactions = useMemo(() => {
+    const combined = [
+      ...income.map((i) => ({
+        id: `inc-${i.id}`,
+        kind: 'income' as const,
+        date: i.date,
+        label: i.source || i.category || 'Income',
+        category: i.category,
+        amount: convertCurrency(i.amount, i.currency, reportingCurrency),
+        status: i.status,
+      })),
+      ...expenses.map((e) => ({
+        id: `exp-${e.id}`,
+        kind: 'expense' as const,
+        date: e.date,
+        label: e.vendor || e.category || 'Expense',
+        category: e.category,
+        amount: convertCurrency(e.amount, e.currency, reportingCurrency),
+        status: e.status,
+      })),
+    ].sort((a, b) => b.date.localeCompare(a.date));
+
+    const q = txQuery.trim().toLowerCase();
+    const filtered = q
+      ? combined.filter(
+          (row) =>
+            row.label.toLowerCase().includes(q) ||
+            row.category.toLowerCase().includes(q) ||
+            row.date.toLowerCase().includes(q)
+        )
+      : combined;
+    return filtered.slice(0, 8);
+  }, [income, expenses, reportingCurrency, txQuery]);
+
   const spendInsight = useMemo(() => {
     if (chartData.length < 2) return null;
     const latest = chartData[chartData.length - 1].expenses;
@@ -195,10 +267,10 @@ export function OverviewView({
     const net = Math.max(0, netPosition);
     const ded = convertCurrency(taxEstimate.eligibleAdjustments + taxEstimate.standardAllowance, taxEstimate.currency, reportingCurrency);
     return [
-      { id: 'net', label: 'Net Position', value: net, color: '#10B981' },
-      { id: 'tax', label: activeProfileCode === 'NG' ? 'Est. PAYE / Tax' : 'Est. Tax', value: Math.max(0, estimatedTaxConverted), color: '#3478F6' },
-      { id: 'exp', label: 'Operating Expenses', value: Math.max(0, totalExpenses), color: '#EAB308' },
-      { id: 'relief', label: 'Allowances & Reliefs', value: Math.max(0, ded), color: '#7C3AED' },
+      { id: 'net', label: 'Net Position', value: net, color: '#CCFF33' },
+      { id: 'tax', label: activeProfileCode === 'NG' ? 'Est. PAYE / Tax' : 'Est. Tax', value: Math.max(0, estimatedTaxConverted), color: '#5B616E' },
+      { id: 'exp', label: 'Operating Expenses', value: Math.max(0, totalExpenses), color: '#C4211D' },
+      { id: 'relief', label: 'Allowances & Reliefs', value: Math.max(0, ded), color: '#111418' },
     ].filter((s) => s.value > 0);
   }, [activeProfileCode, estimatedTaxConverted, netPosition, reportingCurrency, taxEstimate, totalExpenses]);
 
@@ -210,11 +282,11 @@ export function OverviewView({
     const net = Math.max(0, netPosition);
     const pct = (v: number) => Math.max(0, Math.min(100, (v / gross) * 100));
     return [
-      { id: 'g', label: 'Total Income', value: totalIncome, retentionPct: 100, color: '#1D35D8', subtext: `${income.length} logged inflows.` },
-      { id: 'e', label: 'After Logged Expenses', value: afterExp, retentionPct: pct(afterExp), color: '#214BE6', subtext: `${formatCurrency(totalExpenses, reportingCurrency)} spent.` },
-      { id: 'b', label: 'Taxable Base', value: taxable, retentionPct: pct(taxable), color: '#2563EB', subtext: 'After standard allowance & adjustments.' },
-      { id: 't', label: 'Estimated Tax', value: tax, retentionPct: pct(tax), color: '#2E6DF1', subtext: `${taxEstimate.effectiveRate.toFixed(1)}% effective rate.` },
-      { id: 'n', label: 'Net Cash Position', value: net, retentionPct: pct(net), color: '#3478F6', subtext: 'Estimated retained cash.' },
+      { id: 'g', label: 'Total Income', value: totalIncome, retentionPct: 100, color: '#111418', subtext: `${income.length} logged inflows.` },
+      { id: 'e', label: 'After Logged Expenses', value: afterExp, retentionPct: pct(afterExp), color: '#374151', subtext: `${formatCurrency(totalExpenses, reportingCurrency)} spent.` },
+      { id: 'b', label: 'Taxable Base', value: taxable, retentionPct: pct(taxable), color: '#5B616E', subtext: 'After standard allowance & adjustments.' },
+      { id: 't', label: 'Estimated Tax', value: tax, retentionPct: pct(tax), color: '#C4211D', subtext: `${taxEstimate.effectiveRate.toFixed(1)}% effective rate.` },
+      { id: 'n', label: 'Net Cash Position', value: net, retentionPct: pct(net), color: '#CCFF33', subtext: 'Estimated retained cash.' },
     ];
   }, [estimatedTaxConverted, income.length, netPosition, reportingCurrency, taxEstimate, totalExpenses, totalIncome]);
 
@@ -268,7 +340,30 @@ export function OverviewView({
       });
     };
     const now = new Date();
-    const makeWindow = (count: number) => {
+    const makeDayWindow = (days: number) => {
+      const arr: Array<{ key: string; label: string; income: number; expenses: number }> = [];
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const label =
+          days <= 7
+            ? d.toLocaleDateString('en-US', { weekday: 'short' })
+            : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        arr.push({ key, label, income: 0, expenses: 0 });
+      }
+      const m = new Map(arr.map((b) => [b.key, b]));
+      for (const inc of income) {
+        const b = m.get(inc.date.slice(0, 10));
+        if (b) b.income += convertCurrency(inc.amount, inc.currency, reportingCurrency);
+      }
+      for (const exp of expenses) {
+        const b = m.get(exp.date.slice(0, 10));
+        if (b) b.expenses += convertCurrency(exp.amount, exp.currency, reportingCurrency);
+      }
+      return arr;
+    };
+    const makeMonthWindow = (count: number) => {
       const arr: Array<{ key: string; label: string; income: number; expenses: number }> = [];
       for (let i = count - 1; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -287,19 +382,19 @@ export function OverviewView({
       }
       return arr;
     };
+
+    const window12M = buildCumulative(makeMonthWindow(12));
     return {
-      '1M': buildCumulative([
-        { label: 'Wk 1', income: totalIncome * 0.22, expenses: totalExpenses * 0.24 },
-        { label: 'Wk 2', income: totalIncome * 0.26, expenses: totalExpenses * 0.22 },
-        { label: 'Wk 3', income: totalIncome * 0.24, expenses: totalExpenses * 0.28 },
-        { label: 'Wk 4', income: totalIncome * 0.28, expenses: totalExpenses * 0.26 },
-      ]),
-      '6M': buildCumulative(makeWindow(6)),
-      YTD: buildCumulative(makeWindow(Math.max(2, now.getMonth() + 1))),
-      '1Y': buildCumulative(makeWindow(12)),
-      ALL: buildCumulative(makeWindow(16)),
+      '7D': buildCumulative(makeDayWindow(7)),
+      '30D': buildCumulative(makeDayWindow(30)),
+      '12M': window12M,
+      '1M': buildCumulative(makeDayWindow(30).filter((_, i) => i % 7 === 0 || i === 29)),
+      '6M': buildCumulative(makeMonthWindow(6)),
+      YTD: buildCumulative(makeMonthWindow(Math.max(2, now.getMonth() + 1))),
+      '1Y': window12M,
+      ALL: buildCumulative(makeMonthWindow(16)),
     };
-  }, [estimatedTaxConverted, expenses, income, reportingCurrency, totalExpenses, totalIncome]);
+  }, [estimatedTaxConverted, expenses, income, reportingCurrency]);
 
   const nextSteps = [
     {
@@ -340,11 +435,11 @@ export function OverviewView({
 
   return (
     <div className="space-y-6">
-      {/* Header + Export Bar */}
+      {/* Header + Quick Add + Export Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Financial Overview
+          <h1 className="font-display text-2xl sm:text-[28px] font-extrabold text-[var(--text-primary)] tracking-tight">
+            Welcome back, {firstName}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-0.5">
             {taxEstimate.countryName} · Tax Year {taxEstimate.taxYear} · Rule {taxEstimate.ruleVersion}
@@ -352,11 +447,48 @@ export function OverviewView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2" data-export-ignore="true">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setQuickAddOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 transition-opacity shadow-[var(--shadow-soft)] cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Quick add
+            </button>
+            {quickAddOpen && (
+              <div className="absolute right-0 mt-2 w-44 rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-hover)] p-1.5 z-30">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickAddOpen(false);
+                    onNavigate('income');
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer"
+                >
+                  <ArrowDownLeft className="w-3.5 h-3.5" />
+                  Add income
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickAddOpen(false);
+                    onNavigate('expenses');
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-xl text-[var(--accent-danger)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  Add expense
+                </button>
+              </div>
+            )}
+          </div>
+
           <select
             value={reportingCurrency}
             onChange={(e) => onChangeCurrency(e.target.value as CurrencyCode)}
             aria-label="Reporting currency"
-            className="h-9 px-3 text-xs font-medium bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
+            className="h-9 px-3.5 text-xs font-bold bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-full text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
           >
             {CURRENCY_LIST.map((c) => (
               <option key={c.code} value={c.code}>
@@ -365,32 +497,32 @@ export function OverviewView({
             ))}
           </select>
 
-          <div className="flex flex-wrap items-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-lg p-0.5">
+          <div className="flex flex-wrap items-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-full p-0.5 shadow-[var(--shadow-soft)]">
             <button
               type="button"
               disabled={exportBusy !== null}
               onClick={onExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
             >
-              {exportBusy === 'CSV' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5 text-[#10B981]" />}
+              {exportBusy === 'CSV' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5" />}
               CSV
             </button>
             <button
               type="button"
               disabled={exportBusy !== null}
               onClick={onExportPdf}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
             >
-              {exportBusy === 'PDF' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5 text-[#EF4444]" />}
+              {exportBusy === 'PDF' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5 text-[var(--accent-danger)]" />}
               PDF
             </button>
             <button
               type="button"
               disabled={exportBusy !== null}
               onClick={onExportPng}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
             >
-              {exportBusy === 'PNG' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileImage className="w-3.5 h-3.5 text-[var(--accent-cobalt)]" />}
+              {exportBusy === 'PNG' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileImage className="w-3.5 h-3.5" />}
               PNG
             </button>
           </div>
@@ -399,9 +531,9 @@ export function OverviewView({
 
       {/* Empty State Onboarding Banner */}
       {!hasData && (
-        <div className="bg-[#2563EB]/8 dark:bg-[#3B82F6]/12 border border-[#2563EB]/20 dark:border-[#3B82F6]/25 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="noryva-card p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+            <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">
               Your ledger is ready for your first record
             </h2>
             <p className="text-sm text-[var(--text-secondary)] mt-1">
@@ -412,7 +544,7 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('income')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-panel)] hover:bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-panel-subtle)] hover:opacity-90 rounded-full transition-opacity cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Income
@@ -421,7 +553,7 @@ export function OverviewView({
               type="button"
               disabled={seeding}
               onClick={handleSeed}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-bold text-[#111418] bg-[#CCFF33] hover:opacity-90 disabled:opacity-60 rounded-full transition-opacity cursor-pointer"
             >
               {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
               Load Sample Ledger
@@ -430,47 +562,111 @@ export function OverviewView({
         </div>
       )}
 
-      {/* Top KPI Row */}
+      {/* Top KPI Row: Income, Expenses, Est. Tax (with inline mini trend lines) + Net Position */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-5">
-          <p className="eyebrow-label">Total Income</p>
-          <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-2">
-            {formatCurrency(totalIncome, reportingCurrency)}
-          </p>
-          <p className="text-xs text-[#10B981] mt-2 font-medium">
+        <div className="noryva-card noryva-card-lift p-5 flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="eyebrow-label">Total Income</p>
+              <p className="font-display text-2xl font-extrabold text-[var(--text-primary)] tabular-nums mt-2 truncate">
+                <CountUpNumber
+                  value={totalIncome}
+                  format={(n) => formatCurrency(n, reportingCurrency, { compact: Math.abs(totalIncome) >= 100_000_000 })}
+                />
+              </p>
+            </div>
+            <svg width="72" height="28" viewBox="0 0 72 28" aria-hidden="true" className="shrink-0 mt-1">
+              <path
+                d={miniSparkPath(incomeTrendPoints)}
+                fill="none"
+                stroke="var(--text-primary)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] font-medium">
             {income.length} recorded {income.length === 1 ? 'entry' : 'entries'}
           </p>
         </div>
 
-        <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-5">
-          <p className="eyebrow-label">Total Expenses</p>
-          <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-2">
-            {formatCurrency(totalExpenses, reportingCurrency)}
-          </p>
-          <p className="text-xs text-[var(--text-secondary)] mt-2">
+        <div className="noryva-card noryva-card-lift p-5 flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="eyebrow-label">Total Expenses</p>
+              <p className="font-display text-2xl font-extrabold text-[var(--accent-danger)] tabular-nums mt-2 truncate">
+                <CountUpNumber
+                  value={totalExpenses}
+                  format={(n) => formatCurrency(n, reportingCurrency, { compact: Math.abs(totalExpenses) >= 100_000_000 })}
+                />
+              </p>
+            </div>
+            <svg width="72" height="28" viewBox="0 0 72 28" aria-hidden="true" className="shrink-0 mt-1">
+              <path
+                d={miniSparkPath(expenseTrendPoints)}
+                fill="none"
+                stroke="var(--accent-danger)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)]">
             {expenses.length} logged · {unreviewedDeductibility} unreviewed
           </p>
         </div>
 
-        <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="eyebrow-label">Est. Tax Position</p>
-            <span className="text-[11px] font-medium text-[#D97706] dark:text-[#FBBF24]">Illustrative</span>
+        <div className="noryva-card noryva-card-lift p-5 flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="eyebrow-label">Est. Tax Position</p>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--bg-panel-subtle)] text-[var(--text-secondary)]">
+                  Illustrative
+                </span>
+              </div>
+              <p className="font-display text-2xl font-extrabold text-[var(--text-primary)] tabular-nums mt-2 truncate">
+                <CountUpNumber
+                  value={estimatedTaxConverted}
+                  format={(n) => formatCurrency(n, reportingCurrency, { compact: Math.abs(estimatedTaxConverted) >= 100_000_000 })}
+                />
+              </p>
+            </div>
+            <svg width="72" height="28" viewBox="0 0 72 28" aria-hidden="true" className="shrink-0 mt-1">
+              <path
+                d={miniSparkPath(taxTrendPoints)}
+                fill="none"
+                stroke="var(--text-secondary)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </div>
-          <p className="font-display text-2xl font-bold text-[#D97706] dark:text-[#FBBF24] tabular-nums mt-2">
-            {formatCurrency(estimatedTaxConverted, reportingCurrency)}
-          </p>
-          <p className="text-xs text-[var(--text-secondary)] mt-2 tabular-nums">
+          <p className="text-xs text-[var(--text-secondary)] tabular-nums">
             {taxEstimate.effectiveRate.toFixed(1)}% effective · {taxEstimate.ruleVersion}
           </p>
         </div>
 
-        <div className="bg-[#101E32] dark:bg-[#141A22] text-white border border-[#101E32] dark:border-[#EAB308]/50 rounded-xl p-5">
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#CBD5E1]">Net Position</p>
-          <p className={`font-display text-2xl font-bold tabular-nums mt-2 ${netPosition >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
-            {formatCurrency(netPosition, reportingCurrency)}
-          </p>
-          <p className="text-xs text-[#94A3B8] mt-2">
+        <div className="rounded-3xl bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] shadow-[var(--shadow-soft)] noryva-card-lift p-5 flex flex-col justify-between gap-2 min-w-0">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-white/70 dark:text-[#111418]/70">
+              Net Position
+            </p>
+            <p
+              className={`font-display text-2xl font-extrabold tabular-nums mt-2 truncate ${
+                netPosition < 0 ? 'text-[#FB7185] dark:text-[#C4211D]' : ''
+              }`}
+            >
+              <CountUpNumber
+                value={netPosition}
+                format={(n) => formatCurrency(n, reportingCurrency, { compact: Math.abs(netPosition) >= 100_000_000 })}
+              />
+            </p>
+          </div>
+          <p className="text-xs text-white/70 dark:text-[#111418]/75">
             After expenses &amp; illustrative tax
           </p>
         </div>
@@ -482,12 +678,25 @@ export function OverviewView({
       {/* Main Analytics Bento Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-8 space-y-6 min-w-0">
+          {/* Cash Flow Chart with 7D, 30D, 12M (+ existing filters) & Tooltips */}
+          <CashflowLineChart
+            title="Cash Flow & Tax Accrued"
+            subtitle={`Interactive trend in ${reportingCurrency} — hover anywhere for exact figures`}
+            seriesByTimeframe={overviewLineSeries}
+            currency={reportingCurrency}
+            primaryLabel="Cumulative Net Cash"
+            secondaryLabel="Cumulative Tax Accrued"
+            strokeColor="#111418"
+            secondaryColor="#C4211D"
+            defaultTimeframe="30D"
+          />
+
           {/* 2D Column Comparison Chart */}
           <ColumnComparisonChart
             title={columnMode === 'monthly' ? 'Income vs Expenses' : 'Multi-Country Tax Estimate'}
             subtitle={
               columnMode === 'monthly'
-                ? `Flat 2D monthly cash flow in ${reportingCurrency} (reference FX applied)`
+                ? `Monthly cash flow in ${reportingCurrency} (reference FX applied)`
                 : `NG primary vs UK, CA, CN & US at equivalent gross income (${reportingCurrency})`
             }
             data={columnMode === 'monthly' ? monthlyColumns : countryColumns}
@@ -500,18 +709,6 @@ export function OverviewView({
             ]}
             activeMode={columnMode}
             onModeChange={(k) => setColumnMode(k as ColumnMode)}
-          />
-
-          {/* 2D Line Chart with Crosshair Tooltip & Timeframe Pills */}
-          <CashflowLineChart
-            title="Cumulative Cashflow & Tax Accrued"
-            subtitle={`Continuous trend in ${reportingCurrency} — hover anywhere for exact figures`}
-            seriesByTimeframe={overviewLineSeries}
-            currency={reportingCurrency}
-            primaryLabel="Cumulative Net Cash"
-            secondaryLabel="Cumulative Tax Accrued"
-            strokeColor="#3478F6"
-            secondaryColor="#10B981"
           />
 
           {/* Doughnut + Funnel / Tunnel */}
@@ -532,7 +729,7 @@ export function OverviewView({
             />
           </div>
 
-          {/* Horizontal 2D Ranked Bar Chart */}
+          {/* Expense Breakdown Ranked Bars */}
           <RankedBarChart
             title="Top Expense Categories"
             subtitle="Ranked outflows with tabular alignment"
@@ -543,20 +740,20 @@ export function OverviewView({
 
         <div className="xl:col-span-4 space-y-6 min-w-0">
           {/* Financial Insight Card */}
-          <div className="bg-[#2563EB]/8 dark:bg-[#3B82F6]/12 border border-[#2563EB]/20 dark:border-[#3B82F6]/25 rounded-2xl p-6">
+          <div className="noryva-card p-6">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">Financial Insight</h2>
-              <AlertCircle className="w-4 h-4 text-[var(--accent-cobalt)]" />
+              <h2 className="font-display text-sm font-extrabold text-[var(--text-primary)]">Financial Insight</h2>
+              <AlertCircle className="w-4 h-4 text-[var(--text-secondary)]" />
             </div>
             <p className="text-sm text-[var(--text-primary)] leading-relaxed">
               {spendInsight}
             </p>
             {needsReviewCount > 0 ? (
-              <p className="text-xs text-[#D97706] dark:text-[#FBBF24] font-medium mt-3">
+              <p className="text-xs text-[var(--accent-danger)] font-semibold mt-3">
                 {needsReviewCount} {needsReviewCount === 1 ? 'transaction needs' : 'transactions need'} review before finalizing your tax estimate.
               </p>
             ) : (
-              <p className="text-xs text-[#10B981] font-medium mt-3">
+              <p className="text-xs text-[var(--text-secondary)] font-medium mt-3">
                 All logged transactions are verified and ready for reporting.
               </p>
             )}
@@ -564,23 +761,23 @@ export function OverviewView({
               type="button"
               onClick={onOpenAi}
               data-export-ignore="true"
-              className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-cobalt)] hover:underline transition-colors cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#CCFF33] text-[#111418] text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Ask Assistant to explain trends
+              Ask Assistant
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {/* Next Steps Checklist */}
-          <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6">
+          <div className="noryva-card p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">Your Next Steps</h2>
-              <span className="text-xs tabular-nums text-[var(--text-secondary)]">{completeness}%</span>
+              <h2 className="font-display text-sm font-extrabold text-[var(--text-primary)]">Your Next Steps</h2>
+              <span className="text-xs font-bold tabular-nums text-[var(--text-secondary)]">{completeness}%</span>
             </div>
-            <div className="w-full h-1.5 bg-[var(--bg-panel-subtle)] rounded-full overflow-hidden mb-4">
+            <div className="w-full h-2 bg-[var(--bg-panel-subtle)] rounded-full overflow-hidden mb-4">
               <div
-                className="h-full bg-[#EAB308] rounded-full transition-all duration-300"
+                className="h-full bg-[#111418] dark:bg-[#CCFF33] rounded-full transition-all duration-300"
                 style={{ width: `${completeness}%` }}
               />
             </div>
@@ -590,13 +787,13 @@ export function OverviewView({
                   <button
                     type="button"
                     onClick={step.action}
-                    className="w-full flex items-center justify-between gap-3 text-left text-xs py-1.5 hover:text-[var(--accent-cobalt)] transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between gap-3 text-left text-xs py-1.5 hover:opacity-75 transition-opacity cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5">
                       <CheckCircle2
-                        className={`w-4 h-4 shrink-0 ${step.done ? 'text-[#10B981]' : 'text-[var(--border-hairline)]'}`}
+                        className={`w-4 h-4 shrink-0 ${step.done ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]/40'}`}
                       />
-                      <span className={step.done ? 'text-[var(--text-secondary)] line-through' : 'text-[var(--text-primary)] font-medium'}>
+                      <span className={step.done ? 'text-[var(--text-secondary)] line-through' : 'text-[var(--text-primary)] font-semibold'}>
                         {step.label}
                       </span>
                     </span>
@@ -607,6 +804,82 @@ export function OverviewView({
             </ul>
           </div>
         </div>
+      </div>
+
+      {/* Searchable Recent Transactions Card */}
+      <div className="noryva-card p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">
+              Recent Transactions
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Search your latest logged income and expenses.
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={txQuery}
+              onChange={(e) => setTxQuery(e.target.value)}
+              placeholder="Search transactions..."
+              aria-label="Search recent transactions"
+              className="w-full h-9 pl-9 pr-3.5 text-xs bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-full text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
+            />
+          </div>
+        </div>
+
+        {recentTransactions.length === 0 ? (
+          <div className="py-8 text-center">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              {txQuery ? `No transactions match "${txQuery}".` : 'No transactions logged yet.'}
+            </p>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
+              {txQuery
+                ? 'Try a different keyword or clear the search box.'
+                : 'Use Quick add above to record your first income or expense.'}
+            </p>
+          </div>
+        ) : (
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[480px] text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-hairline)] text-[var(--text-secondary)]">
+                  <th className="py-2.5 pr-3 font-semibold">Description</th>
+                  <th className="py-2.5 px-3 font-semibold">Category</th>
+                  <th className="py-2.5 px-3 font-semibold">Date</th>
+                  <th className="py-2.5 pl-3 text-right font-semibold">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {recentTransactions.map((row) => (
+                  <tr
+                    key={row.id}
+                    onClick={() => onNavigate(row.kind === 'income' ? 'income' : 'expenses')}
+                    className="hover:bg-[var(--bg-panel-subtle)]/60 transition-colors cursor-pointer"
+                  >
+                    <td className="py-3 pr-3 font-semibold text-[var(--text-primary)]">
+                      {row.label}
+                    </td>
+                    <td className="py-3 px-3 text-[var(--text-secondary)]">{row.category}</td>
+                    <td className="py-3 px-3 text-[var(--text-secondary)] tabular-nums">
+                      {formatDateShort(row.date)}
+                    </td>
+                    <td
+                      className={`py-3 pl-3 text-right font-bold tabular-nums ${
+                        row.kind === 'expense' ? 'text-[var(--accent-danger)]' : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {row.kind === 'expense' ? '−' : '+'}
+                      {formatCurrency(row.amount, reportingCurrency)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

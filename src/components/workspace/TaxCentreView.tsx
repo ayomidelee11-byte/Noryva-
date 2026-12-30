@@ -124,14 +124,14 @@ export function TaxCentreView({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl px-4 py-2.5">
+        <div className="flex items-center gap-3 noryva-card rounded-3xl px-4 py-2.5">
           <div>
             <p className="text-[11px] text-[var(--text-secondary)]">Assessment Completeness</p>
             <p className="font-display text-base font-bold text-[var(--text-primary)] tabular-nums">{completeness}%</p>
           </div>
-          <div className="w-24 h-2 bg-[var(--bg-panel-subtle)] rounded-full overflow-hidden">
+          <div className="w-24 h-2.5 bg-[var(--bg-panel-subtle)] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#EAB308] rounded-full transition-all duration-300"
+              className="h-full bg-[#111418] dark:bg-[#CCFF33] rounded-full transition-all duration-300"
               style={{ width: `${completeness}%` }}
             />
           </div>
@@ -139,15 +139,15 @@ export function TaxCentreView({
       </div>
 
       {/* Mandatory Disclaimer Banner */}
-      <div className="bg-[#EAB308]/10 border border-[#EAB308]/35 rounded-xl px-4 py-3 flex items-start gap-3 text-xs text-[#92400E] dark:text-[#FDE68A]">
-        <AlertTriangle className="w-4 h-4 text-[#D97706] dark:text-[#FBBF24] shrink-0 mt-0.5" />
+      <div className="noryva-card rounded-3xl px-5 py-3.5 flex items-start gap-3 text-xs text-[var(--text-secondary)]">
+        <AlertTriangle className="w-4 h-4 text-[var(--text-primary)] shrink-0 mt-0.5" />
         <span>
-          <strong>Estimate only — not a government portal or legal filing.</strong> Figures below are deterministic illustrative estimates calculated from simplified schedule metadata ({serverRuleMeta?.ruleVersion || activeRule.ruleVersion}). Confirm final obligations with a qualified tax advisor.
+          <strong className="text-[var(--text-primary)]">Estimate only — not a government portal or legal filing.</strong> Figures below are deterministic illustrative estimates calculated from simplified schedule metadata ({serverRuleMeta?.ruleVersion || activeRule.ruleVersion}). Confirm final obligations with a qualified tax advisor.
         </span>
       </div>
 
       {/* Guided 4-Step Workflow Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-xl p-1.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 noryva-card rounded-3xl p-2">
         {STEPS.map((s) => {
           const isActive = step === s.num;
           const isDone = step > s.num;
@@ -156,9 +156,9 @@ export function TaxCentreView({
               key={s.num}
               type="button"
               onClick={() => setStep(s.num)}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-full text-sm font-medium transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-[#EAB308] text-[#0F172A] font-semibold'
+                  ? 'bg-[#CCFF33] text-[#111418] font-bold shadow-sm'
                   : isDone
                     ? 'bg-[var(--bg-panel-subtle)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-panel-subtle)] hover:text-[var(--text-primary)]'
@@ -166,14 +166,14 @@ export function TaxCentreView({
             >
               <span className="text-xs tabular-nums">{s.num}.</span>
               <span>{s.title}</span>
-              {isDone && <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />}
+              {isDone && <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] dark:text-[#34D399]" />}
             </button>
           );
         })}
       </div>
 
       {/* Step Content */}
-      <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6">
+      <div className="noryva-card rounded-3xl p-6">
         {step === 1 && (
           <div className="space-y-6">
             <div>
@@ -235,7 +235,7 @@ export function TaxCentreView({
               <button
                 type="button"
                 onClick={() => onNavigate('income')}
-                className="text-xs font-semibold text-[var(--accent-cobalt)] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[var(--text-primary)] underline underline-offset-4 hover:opacity-75 cursor-pointer"
               >
                 Manage Income Ledger
               </button>
@@ -274,7 +274,7 @@ export function TaxCentreView({
               <button
                 type="button"
                 onClick={() => onNavigate('expenses')}
-                className="text-xs font-semibold text-[var(--accent-cobalt)] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[var(--text-primary)] underline underline-offset-4 hover:opacity-75 cursor-pointer"
               >
                 Review Expenses
               </button>
@@ -318,7 +318,7 @@ export function TaxCentreView({
                     type="button"
                     disabled={saving}
                     onClick={handleSave}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-60 rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-[#111418] bg-[#CCFF33] hover:brightness-95 disabled:opacity-60 rounded-full cursor-pointer"
                   >
                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookmarkCheck className="w-4 h-4" />}
                     Save Estimate Snapshot
@@ -329,7 +329,7 @@ export function TaxCentreView({
                     type="button"
                     disabled={calculating}
                     onClick={handleRunCalculation}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-panel-subtle)] hover:border-[#EAB308] border border-[var(--border-hairline)] disabled:opacity-60 rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-panel-subtle)] hover:opacity-85 border border-[var(--border-hairline)] disabled:opacity-60 rounded-full cursor-pointer"
                   >
                     {calculating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5" />}
                     Recalculate (1 try · {TRIAL_COST_PER_TRY} pts)
@@ -345,8 +345,8 @@ export function TaxCentreView({
             )}
 
             {trialExhausted ? (
-              <div className="p-6 rounded-xl bg-[#DC2626]/8 border border-[#DC2626]/30 text-center space-y-3">
-                <div className="w-10 h-10 rounded-full bg-[#DC2626]/12 text-[#DC2626] mx-auto flex items-center justify-center">
+              <div className="p-6 rounded-2xl bg-[var(--accent-danger)]/8 border border-[var(--accent-danger)]/25 text-center space-y-3">
+                <div className="w-10 h-10 rounded-full bg-[var(--accent-danger)]/12 text-[var(--accent-danger)] mx-auto flex items-center justify-center">
                   <Lock className="w-5 h-5" />
                 </div>
                 <p className="font-display text-base font-bold text-[var(--text-primary)]">
@@ -358,14 +358,14 @@ export function TaxCentreView({
                 <button
                   type="button"
                   onClick={onOpenPlans}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-bold rounded-full bg-[#CCFF33] hover:brightness-95 text-[#111418] cursor-pointer"
                 >
                   View plans
                 </button>
               </div>
             ) : !isSubscribed && !calcRan ? (
-              <div className="p-6 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-center space-y-3">
-                <div className="w-10 h-10 rounded-full bg-[#EAB308]/15 text-[#CA8A04] dark:text-[#EAB308] mx-auto flex items-center justify-center">
+              <div className="p-6 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-center space-y-3">
+                <div className="w-10 h-10 rounded-full bg-[#CCFF33] text-[#111418] mx-auto flex items-center justify-center">
                   <Calculator className="w-5 h-5" />
                 </div>
                 <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
@@ -382,7 +382,7 @@ export function TaxCentreView({
                   type="button"
                   disabled={calculating}
                   onClick={handleRunCalculation}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-60 text-[#0F172A] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-bold rounded-full bg-[#CCFF33] hover:brightness-95 disabled:opacity-60 text-[#111418] cursor-pointer"
                 >
                   {calculating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calculator className="w-4 h-4" />}
                   {calculating ? 'Calculating...' : `Run Tax Calculation (1 free try · ${TRIAL_COST_PER_TRY} pts)`}
@@ -391,27 +391,27 @@ export function TaxCentreView({
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                  <div className="p-4 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
                     <p className="text-xs text-[var(--text-secondary)]">Declared Income</p>
                     <p className="font-display text-xl font-bold text-[var(--text-primary)] tabular-nums mt-1">
                       {formatCurrency(taxEstimate.declaredIncome, taxEstimate.currency)}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                  <div className="p-4 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
                     <p className="text-xs text-[var(--text-secondary)]">Eligible Adjustments</p>
-                    <p className="font-display text-xl font-bold text-[#10B981] tabular-nums mt-1">
+                    <p className="font-display text-xl font-bold text-[#059669] dark:text-[#34D399] tabular-nums mt-1">
                       -{formatCurrency(taxEstimate.eligibleAdjustments, taxEstimate.currency)}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
+                  <div className="p-4 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
                     <p className="text-xs text-[var(--text-secondary)]">Taxable Basis</p>
                     <p className="font-display text-xl font-bold text-[var(--text-primary)] tabular-nums mt-1">
                       {formatCurrency(taxEstimate.taxableBasis, taxEstimate.currency)}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#101E32] dark:bg-[#1A222D] text-white border border-[#EAB308]/40">
-                    <p className="text-xs text-[#CBD5E1]">Estimated Tax ({taxEstimate.effectiveRate.toFixed(1)}%)</p>
-                    <p className="font-display text-xl font-bold text-[#EAB308] tabular-nums mt-1">
+                  <div className="p-4 rounded-2xl bg-[#CCFF33] text-[#111418]">
+                    <p className="text-xs font-semibold text-[#111418]/75">Estimated Tax ({taxEstimate.effectiveRate.toFixed(1)}%)</p>
+                    <p className="font-display text-xl font-extrabold text-[#111418] tabular-nums mt-1">
                       {formatCurrency(taxEstimate.estimatedTax, taxEstimate.currency)}
                     </p>
                   </div>
@@ -438,7 +438,7 @@ export function TaxCentreView({
                             <td className="py-2.5 px-4 text-right tabular-nums text-[var(--text-secondary)]">
                               {(band.rate * 100).toFixed(1)}%
                             </td>
-                            <td className="py-2.5 px-4 text-right tabular-nums font-medium text-[#EF4444]">
+                            <td className="py-2.5 px-4 text-right tabular-nums font-medium text-[var(--accent-danger)]">
                               {formatCurrency(band.tax, taxEstimate.currency)}
                             </td>
                           </tr>
@@ -464,7 +464,7 @@ export function TaxCentreView({
             type="button"
             disabled={step === 1}
             onClick={() => setStep((s) => Math.max(1, s - 1))}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] disabled:opacity-40 rounded-lg cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] disabled:opacity-40 rounded-full cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             Previous
@@ -474,7 +474,7 @@ export function TaxCentreView({
             <button
               type="button"
               onClick={() => setStep((s) => Math.min(4, s + 1))}
-              className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold text-[#111418] bg-[#CCFF33] hover:brightness-95 rounded-full cursor-pointer"
             >
               Next: {STEPS[step].title}
               <ArrowRight className="w-4 h-4" />
@@ -487,7 +487,7 @@ export function TaxCentreView({
 
       {/* Saved Snapshots History */}
       {savedAssessments.length > 0 && (
-        <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6">
+        <div className="noryva-card rounded-3xl p-6">
           <h3 className="font-display text-sm font-bold text-[var(--text-primary)] mb-4">Saved Assessment Snapshots</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -506,8 +506,8 @@ export function TaxCentreView({
                     <td className="py-2.5 pr-4 font-medium text-[var(--text-primary)]">{snap.countryCode} · {snap.taxYear}</td>
                     <td className="py-2.5 pr-4 tabular-nums text-[var(--text-secondary)]">{snap.ruleVersion}</td>
                     <td className="py-2.5 pr-4 text-right tabular-nums text-[var(--text-primary)]">{formatCurrency(snap.taxableBasis, snap.currency)}</td>
-                    <td className="py-2.5 pr-4 text-right tabular-nums text-[#D97706] dark:text-[#FBBF24] font-medium">{formatCurrency(snap.estimatedTax, snap.currency)}</td>
-                    <td className="py-2.5 text-right tabular-nums text-[#10B981]">{snap.completeness}%</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums text-[var(--text-primary)] font-semibold">{formatCurrency(snap.estimatedTax, snap.currency)}</td>
+                    <td className="py-2.5 text-right tabular-nums text-[#059669] dark:text-[#34D399]">{snap.completeness}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -517,7 +517,7 @@ export function TaxCentreView({
       )}
       {/* Embedded Interactive Excel-Style Tax Analysis Grid */}
       {trialExhausted ? (
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-6 text-center space-y-3">
+        <div className="noryva-card rounded-3xl p-6 text-center space-y-3">
           <p className="text-sm font-semibold text-[var(--text-primary)]">
             You&apos;ve used your 3 free tries. Choose a plan to continue.
           </p>
@@ -527,13 +527,13 @@ export function TaxCentreView({
           <button
             type="button"
             onClick={onOpenPlans}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-full bg-[#CCFF33] hover:brightness-95 text-[#111418] cursor-pointer"
           >
             View plans
           </button>
         </div>
       ) : !isSubscribed && !calcRan ? (
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="noryva-card rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
               Tax Analysis Spreadsheet
@@ -549,7 +549,7 @@ export function TaxCentreView({
               setStep(4);
               handleRunCalculation();
             }}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-60 text-[#0F172A] shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-full bg-[#CCFF33] hover:brightness-95 disabled:opacity-60 text-[#111418] shrink-0 cursor-pointer"
           >
             {calculating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5" />}
             Run Tax Calculation

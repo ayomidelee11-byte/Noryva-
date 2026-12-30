@@ -92,15 +92,15 @@ export function AiAssistantDrawer({
         >
           <span
             aria-hidden="true"
-            className="fab-ring-pulse absolute inset-0 rounded-full border-2 border-[#EAB308] pointer-events-none"
+            className="fab-ring-pulse absolute inset-0 rounded-full bg-[#CCFF33]/50 pointer-events-none"
           />
           <button
             type="button"
             onClick={onOpen}
             aria-label="Open Noryva AI Assistant"
-            className="relative w-13 h-13 rounded-full bg-[var(--bg-panel)] text-[var(--text-primary)] border-2 border-[#EAB308] flex items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer"
+            className="relative w-13 h-13 rounded-full bg-[#CCFF33] text-[#111418] shadow-[var(--shadow-hover)] flex items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer"
           >
-            <MessageSquareText className="w-5 h-5 text-[#EAB308]" />
+            <MessageSquareText className="w-5 h-5" />
           </button>
         </div>
       )}
@@ -114,8 +114,8 @@ export function AiAssistantDrawer({
             {/* Header */}
             <div className="bg-[var(--bg-panel-subtle)] text-[var(--text-primary)] px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full border border-[#EAB308] bg-[var(--bg-panel)] flex items-center justify-center">
-                  <MessageSquareText className="w-4 h-4 text-[#EAB308]" />
+                <div className="w-9 h-9 rounded-full bg-[#CCFF33] text-[#111418] flex items-center justify-center">
+                  <MessageSquareText className="w-4 h-4" />
                 </div>
                 <div>
                   <h2 className="font-display text-sm font-bold">Noryva Assistant</h2>
@@ -170,7 +170,7 @@ export function AiAssistantDrawer({
                         key={s}
                         type="button"
                         onClick={() => submit(s)}
-                        className="w-full text-left px-3.5 py-2.5 text-xs text-[var(--text-primary)] bg-[var(--bg-canvas)] hover:border-[#EAB308] border border-[var(--border-hairline)] rounded-lg transition-colors cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 text-xs text-[var(--text-primary)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl transition-colors cursor-pointer"
                       >
                         {s}
                       </button>
@@ -184,9 +184,9 @@ export function AiAssistantDrawer({
                     className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
                     <div
-                      className={`max-w-[88%] rounded-xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                         msg.role === 'user'
-                          ? 'bg-[#EAB308] text-[#0F172A] font-medium'
+                          ? 'bg-[#CCFF33] text-[#111418] font-semibold'
                           : 'bg-[var(--bg-panel-subtle)] text-[var(--text-primary)] border border-[var(--border-hairline)]'
                       }`}
                     >
@@ -203,13 +203,13 @@ export function AiAssistantDrawer({
 
               {sending && (
                 <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#EAB308]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--text-primary)]" />
                   Reviewing your ledger snapshot...
                 </div>
               )}
 
               {error && (
-                <div className="p-3 rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/25 text-xs text-[#EF4444]">
+                <div className="p-3 rounded-2xl bg-[var(--accent-danger-soft)] text-xs font-medium text-[var(--accent-danger)]">
                   {error}
                 </div>
               )}
@@ -221,13 +221,13 @@ export function AiAssistantDrawer({
             <div className="p-4 border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] shrink-0">
               {!canAfford ? (
                 <div className="space-y-2.5">
-                  <p className="text-xs text-center font-medium text-[#991B1B] dark:text-[#FCA5A5]">
+                  <p className="text-xs text-center font-semibold text-[var(--accent-danger)]">
                     You&apos;ve used your 3 free tries. Choose a plan to continue.
                   </p>
                   <button
                     type="button"
                     onClick={onOpenUpgrade}
-                    className="w-full py-2.5 px-4 text-sm font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] rounded-lg cursor-pointer"
+                    className="w-full py-2.5 px-4 text-sm font-bold text-white bg-[#111418] dark:bg-[#CCFF33] dark:text-[#111418] rounded-full cursor-pointer"
                   >
                     View plans
                   </button>
@@ -246,13 +246,13 @@ export function AiAssistantDrawer({
                     onChange={(e) => setInput(e.target.value)}
                     placeholder="Ask about your records or tax estimate..."
                     maxLength={1200}
-                    className="flex-1 h-10 px-3.5 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
+                    className="flex-1 h-10 px-4 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-full focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
                   />
                   <button
                     type="submit"
                     disabled={sending || !input.trim()}
                     aria-label="Send message"
-                    className="h-10 w-10 rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] disabled:opacity-50 text-[#0F172A] flex items-center justify-center shrink-0 cursor-pointer"
+                    className="h-10 w-10 rounded-full bg-[#CCFF33] hover:opacity-90 disabled:opacity-50 text-[#111418] flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <Send className="w-4 h-4" />
                   </button>

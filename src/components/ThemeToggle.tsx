@@ -15,12 +15,12 @@ export function ThemeToggle({ className = '' }: ThemeToggleProps) {
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-      className={`inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:border-[#EAB308] transition-colors cursor-pointer shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] transition-colors cursor-pointer shrink-0 ${className}`}
     >
       {isDark ? (
-        <Sun className="w-4 h-4 text-[#EAB308]" />
+        <Sun className="w-4 h-4 text-[#CCFF33]" />
       ) : (
-        <Moon className="w-4 h-4 text-[#0F172A]" />
+        <Moon className="w-4 h-4 text-[#111418]" />
       )}
     </button>
   );
