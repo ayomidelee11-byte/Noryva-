@@ -230,7 +230,7 @@ export function ReportsCalendarView({
             <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
               Generate a Q1–Q4 tax summary PDF with income, deductible pool, estimated quarterly tax, and top categories.
             </p>
-            <div className="mt-4 flex items-center gap-2.5">
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <select
                 aria-label="Quarterly report year"
                 value={qYear}
@@ -304,7 +304,7 @@ export function ReportsCalendarView({
 
       {/* Compliance Calendar + Recent Exports */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6 space-y-5">
+        <div className="lg:col-span-8 min-w-0 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-5 sm:p-6 space-y-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <CalendarCheck className="w-5 h-5 text-[var(--accent-cobalt)]" />
@@ -394,7 +394,7 @@ export function ReportsCalendarView({
           )}
         </div>
 
-        <div className="lg:col-span-4 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6">
+        <div className="lg:col-span-4 min-w-0 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-5 sm:p-6">
           <h2 className="font-display text-base font-bold text-[var(--text-primary)] mb-4">Recent Export History</h2>
           {exportEvents.length === 0 ? (
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">

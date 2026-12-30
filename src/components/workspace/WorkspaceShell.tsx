@@ -1000,7 +1000,7 @@ export function WorkspaceShell({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] flex">
       {/* Desktop Persistent Sidebar Rail */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen" data-export-ignore="true">
         {SidebarContent}
@@ -1015,7 +1015,7 @@ export function WorkspaceShell({
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 w-full max-w-full overflow-x-clip flex flex-col">
         {/* Desktop Utility Bar with Free Tries Balance, Demo Video Icon & Theme Toggle */}
         <div className="hidden lg:flex items-center justify-between gap-3 px-8 pt-4" data-export-ignore="true">
           <div>
@@ -1068,23 +1068,25 @@ export function WorkspaceShell({
         </div>
 
         {/* Mobile Header */}
-        <header className="lg:hidden bg-[#101E32] text-white h-14 px-4 flex items-center justify-between sticky top-0 z-30" data-export-ignore="true">
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            className="p-2 -ml-2 hover:bg-white/10 rounded-lg cursor-pointer"
-            aria-label="Open navigation menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <BrandMark variant="light" />
-          <div className="flex items-center gap-2">
+        <header className="lg:hidden bg-[#101E32] text-white h-14 px-3 sm:px-4 flex items-center justify-between gap-2 sticky top-0 z-30 w-full max-w-full overflow-hidden" data-export-ignore="true">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="p-2 -ml-1.5 hover:bg-white/10 rounded-lg cursor-pointer shrink-0"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <BrandMark variant="light" className="gap-2" />
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setDemoOpen(true)}
               title="Watch Demo Walkthrough"
               aria-label="Watch Demo Walkthrough"
-              className="p-1.5 rounded-lg text-[#CBD5E1] hover:text-[#EAB308] hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-[#CBD5E1] hover:text-[#EAB308] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
             >
               <PlayCircle className="w-4 h-4" />
             </button>
@@ -1092,14 +1094,14 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => setSubModalOpen(true)}
-              className="text-[11px] tabular-nums text-[#EAB308] font-semibold cursor-pointer whitespace-nowrap"
+              className="text-[11px] tabular-nums text-[#EAB308] font-semibold cursor-pointer whitespace-nowrap shrink-0"
             >
               {isSubscribed ? 'PRO' : `${triesLeft}/${TRIAL_TOTAL_TRIES} (${wallet.balance}p)`}
             </button>
           </div>
         </header>
 
-        <main ref={dashboardRef} className="flex-1 p-5 sm:p-8 max-w-7xl w-full mx-auto">
+        <main ref={dashboardRef} className="flex-1 p-4 sm:p-8 max-w-7xl w-full min-w-0 mx-auto">
           {!loading && !isSubscribed && triesLeft === 1 && (
             <div
               data-export-ignore="true"
@@ -1335,7 +1337,7 @@ export function WorkspaceShell({
       {toast && (
         <div
           data-export-ignore="true"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#141A22] text-[#F1F5F9] text-xs font-medium px-4 py-2.5 rounded-lg shadow-xl border border-[#EAB308]/40"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] bg-[#141A22] text-[#F1F5F9] text-xs font-medium px-4 py-2.5 rounded-lg shadow-xl border border-[#EAB308]/40 text-center"
         >
           {toast}
         </div>

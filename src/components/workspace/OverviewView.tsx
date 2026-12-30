@@ -365,7 +365,7 @@ export function OverviewView({
             ))}
           </select>
 
-          <div className="flex items-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-lg p-0.5">
+          <div className="flex flex-wrap items-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-lg p-0.5">
             <button
               type="button"
               disabled={exportBusy !== null}
@@ -481,7 +481,7 @@ export function OverviewView({
 
       {/* Main Analytics Bento Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 space-y-6">
+        <div className="xl:col-span-8 space-y-6 min-w-0">
           {/* 2D Column Comparison Chart */}
           <ColumnComparisonChart
             title={columnMode === 'monthly' ? 'Income vs Expenses' : 'Multi-Country Tax Estimate'}
@@ -541,7 +541,7 @@ export function OverviewView({
           />
         </div>
 
-        <div className="xl:col-span-4 space-y-6">
+        <div className="xl:col-span-4 space-y-6 min-w-0">
           {/* Financial Insight Card */}
           <div className="bg-[#2563EB]/8 dark:bg-[#3B82F6]/12 border border-[#2563EB]/20 dark:border-[#3B82F6]/25 rounded-2xl p-6">
             <div className="flex items-center justify-between mb-3">

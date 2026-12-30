@@ -90,6 +90,8 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     overflow-x: clip;
+    overscroll-behavior-x: none;
+    width: 100%;
     max-width: 100%;
   }
 
@@ -98,7 +100,15 @@
     color: var(--text-primary);
     transition: background-color 180ms ease, color 180ms ease;
     overflow-x: clip;
+    overscroll-behavior-x: none;
+    width: 100%;
     max-width: 100%;
+  }
+
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4, .font-display {

@@ -295,7 +295,8 @@ export function SubscriptionModal({
               {creditLedger.length === 0 ? (
                 <p className="text-sm text-[var(--text-secondary)] py-6 text-center">No ledger entries recorded yet.</p>
               ) : (
-                <table className="w-full text-xs">
+                <div className="overflow-x-auto">
+                <table className="w-full min-w-[420px] text-xs">
                   <thead className="text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
                     <tr>
                       <th className="py-2 text-left font-medium">Event</th>
@@ -325,6 +326,7 @@ export function SubscriptionModal({
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           )}

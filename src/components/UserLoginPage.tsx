@@ -188,7 +188,8 @@ export function UserLoginPage({
         });
 
         googleBtnRef.current.innerHTML = '';
-        const containerWidth = Math.min(384, Math.max(240, googleBtnRef.current.parentElement?.clientWidth || 340));
+        const parentWidth = googleBtnRef.current.parentElement?.clientWidth || 280;
+        const containerWidth = Math.min(384, Math.max(200, Math.floor(parentWidth)));
         googleId.renderButton(googleBtnRef.current, {
           theme: theme === 'dark' ? 'filled_black' : 'outline',
           size: 'large',
@@ -214,13 +215,13 @@ export function UserLoginPage({
   }, [mode, theme, gisVersion]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
       <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-panel)]">
-        <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
           <button type="button" onClick={onBackHome} className="cursor-pointer">
             <BrandMark />
           </button>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={onBackHome}
@@ -234,8 +235,8 @@ export function UserLoginPage({
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[var(--bg-panel)] border border-[var(--border-hairline)] border-t-2 border-t-[#EAB308] rounded-2xl p-7 sm:p-8 space-y-5">
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-md min-w-0 bg-[var(--bg-panel)] border border-[var(--border-hairline)] border-t-2 border-t-[#EAB308] rounded-2xl p-5 sm:p-8 space-y-5 overflow-hidden">
           {mode === 'verify' ? (
             <>
               <div className="space-y-2">
@@ -499,11 +500,11 @@ export function UserLoginPage({
                 <div className="flex-1 h-px bg-[var(--border-hairline)]" />
               </div>
 
-              <div className="space-y-2">
-                <div className="relative w-full flex flex-col items-center justify-center min-h-[44px]">
+              <div className="space-y-2 w-full min-w-0 overflow-hidden">
+                <div className="relative w-full max-w-full flex flex-col items-center justify-center min-h-[44px] overflow-hidden">
                   <div
                     ref={googleBtnRef}
-                    className={`w-full flex justify-center ${googleLoading ? 'opacity-50 pointer-events-none' : ''}`}
+                    className={`w-full max-w-full flex justify-center overflow-hidden ${googleLoading ? 'opacity-50 pointer-events-none' : ''}`}
                   />
                   {googleLoading && (
                     <div className="mt-2 inline-flex items-center gap-2 text-xs text-[var(--text-secondary)]">

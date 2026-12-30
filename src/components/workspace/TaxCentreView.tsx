@@ -113,7 +113,7 @@ export function TaxCentreView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 w-full min-w-0">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] tracking-tight">
@@ -418,8 +418,8 @@ export function TaxCentreView({
                 </div>
 
                 {taxEstimate.bandBreakdown.length > 0 && (
-                  <div className="border border-[var(--border-hairline)] rounded-xl overflow-hidden">
-                    <table className="w-full text-sm">
+                  <div className="border border-[var(--border-hairline)] rounded-xl overflow-x-auto">
+                    <table className="w-full min-w-[440px] text-sm">
                       <thead className="bg-[var(--bg-panel-subtle)] text-xs text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
                         <tr>
                           <th className="py-2.5 px-4 text-left font-medium">Schedule Band</th>

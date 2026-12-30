@@ -267,7 +267,7 @@ export function MarketingPage({
       {/* Band 1: Clean White Hero — Clear Concept in 3 Seconds */}
       <section
         id="home"
-        className="w-full bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)]"
+        className="w-full max-w-full overflow-x-clip bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)]"
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-6 min-w-0">

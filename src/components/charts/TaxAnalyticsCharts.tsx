@@ -447,7 +447,7 @@ export function ColumnComparisonChart({
   const hasSecondary = Boolean(secondaryLabel && data.some((d) => (d.secondary ?? 0) > 0));
 
   return (
-    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3 min-w-0">
+    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3 min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">{title}</h3>
@@ -784,14 +784,14 @@ export function CashflowLineChart({
   const activeDatum = hoverIdx !== null ? data[hoverIdx] : null;
 
   return (
-    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-5 flex flex-col">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div>
+    <div className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-4 sm:p-5 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 min-w-0">
+        <div className="min-w-0">
           <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">{title}</h3>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>
         </div>
 
-        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] shrink-0">
+        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] shrink-0 max-w-full overflow-x-auto">
           {TIMEFRAMES.map((tf) => (
             <button
               key={tf}

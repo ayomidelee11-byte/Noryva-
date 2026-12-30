@@ -98,29 +98,29 @@ export function HelpPage({ onBackHome, onOpenLogin }: HelpPageProps) {
   }, [q]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
       <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-header)]">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button type="button" onClick={onBackHome} className="cursor-pointer">
               <BrandMark />
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={onBackHome}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
-              Back to Home
+              <span className="hidden sm:inline">Back to Home</span>
             </button>
             <ThemeToggle />
             <button
               type="button"
               onClick={onOpenLogin}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 sm:px-4 py-2 text-sm font-semibold rounded-lg bg-[#EAB308] hover:bg-[#CA8A04] text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Log In
             </button>
@@ -128,7 +128,7 @@ export function HelpPage({ onBackHome, onOpenLogin }: HelpPageProps) {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-14 w-full flex-1 space-y-14">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 w-full min-w-0 flex-1 space-y-12 sm:space-y-14">
         {/* Search Hero */}
         <section className="max-w-2xl">
           <p className="eyebrow-label mb-3">Help &amp; Onboarding</p>

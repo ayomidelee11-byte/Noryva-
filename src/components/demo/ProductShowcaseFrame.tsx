@@ -174,7 +174,7 @@ export function ProductShowcaseFrame({ onOpenFullTour }: ProductShowcaseFramePro
 
         {/* Clean Chapter Tab Strip (Supabase-style minimal bottom bar) */}
         <div className="px-3 py-2.5 bg-[#F8FAFC] dark:bg-[#10161E] border-t border-[#E2E8F0] dark:border-[#242D3A] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1" role="tablist" aria-label="Preview chapters">
+          <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full" role="tablist" aria-label="Preview chapters">
             {TABS.map((t) => {
               const active = t.id === activeTab;
               return (
@@ -184,7 +184,7 @@ export function ProductShowcaseFrame({ onOpenFullTour }: ProductShowcaseFramePro
                   role="tab"
                   aria-selected={active}
                   onClick={() => jumpToTab(t.id)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-white dark:bg-[#1A222D] text-[#0F172A] dark:text-white border border-[#E2E8F0] dark:border-[#2D3748] shadow-xs'
                       : 'text-[#64748B] hover:text-[#0F172A] dark:hover:text-white border border-transparent'
@@ -224,25 +224,25 @@ function ShowcaseCalculator({ localP, year }: { localP: number; year: number }) 
   const taxNg = rentRelief === 500000 ? 1687200 : 1749700;
 
   return (
-    <div className="w-full h-full p-4 sm:p-5 bg-white flex flex-col gap-3">
+    <div className="w-full h-full p-2.5 sm:p-5 bg-white flex flex-col gap-2 sm:gap-3 overflow-hidden">
       {/* Toolbar */}
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0]">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2 pb-2 border-b border-[#E2E8F0] min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span className="font-display text-xs sm:text-sm font-bold text-[#0F172A] truncate">
             Tax Analysis
           </span>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569] tabular-nums">
+          <span className="hidden xs:inline text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569] tabular-nums shrink-0">
             {displayYear}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] p-0.5 rounded-lg shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1 bg-[#F8FAFC] border border-[#E2E8F0] p-0.5 rounded-lg shrink-0">
           {(['NG', 'UK', 'CA', 'US'] as const).map((code) => {
             const active = showUk ? code === 'UK' : code === 'NG';
             return (
               <span
                 key={code}
-                className={`px-2 py-0.5 text-[10px] font-semibold rounded-md transition-colors ${
+                className={`px-1.5 sm:px-2 py-0.5 text-[10px] font-semibold rounded-md transition-colors ${
                   active
                     ? code === 'NG'
                       ? 'bg-[#EAB308]/20 text-[#0F172A] border border-[#EAB308]'
