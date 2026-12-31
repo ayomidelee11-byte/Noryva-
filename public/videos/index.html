@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Noryva A–Z Video Walkthrough — Watch &amp; Download</title>
+    <meta
+      name="description"
+      content="Full HD 1080p step-by-step video walkthrough showing how to operate Noryva from login and guided setup to Nigeria Tax Act 2025 PIT, CIT, Development Levy, VAT, reports, and auto-logout."
+    />
+    <style>
+      :root {
+        --bg: #0d1326;
+        --card: #18213f;
+        --card-hover: #1f2a4e;
+        --text: #ffffff;
+        --muted: #aeb6d0;
+        --lime: #ccff33;
+        --on-lime: #111418;
+        --border: rgba(255, 255, 255, 0.1);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.5;
+        min-height: 100vh;
+      }
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 28px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-decoration: none;
+        color: var(--text);
+        font-weight: 800;
+        font-size: 20px;
+        letter-spacing: 0.04em;
+      }
+      .brand-mark {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        background: var(--lime);
+        color: var(--on-lime);
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+        font-size: 20px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 12px 22px;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: 14px;
+        text-decoration: none;
+        border: 1px solid var(--border);
+        cursor: pointer;
+        transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease;
+      }
+      .btn:hover {
+        transform: translateY(-1px);
+      }
+      .btn-lime {
+        background: var(--lime);
+        color: var(--on-lime);
+        border-color: transparent;
+      }
+      .btn-lime:hover {
+        filter: brightness(0.95);
+      }
+      .btn-ghost {
+        background: var(--card);
+        color: var(--text);
+      }
+      .btn-ghost:hover {
+        background: var(--card-hover);
+      }
+      h1 {
+        font-size: clamp(26px, 4vw, 40px);
+        line-height: 1.15;
+        margin: 0 0 10px;
+      }
+      .subtitle {
+        color: var(--muted);
+        margin: 0 0 24px;
+        font-size: 16px;
+        max-width: 780px;
+      }
+      .player-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 14px;
+        margin-bottom: 28px;
+        box-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.55);
+      }
+      video {
+        width: 100%;
+        display: block;
+        border-radius: 16px;
+        background: #000;
+        aspect-ratio: 16 / 9;
+      }
+      .meta-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 8px 4px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .chapters-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 24px;
+      }
+      .chapters-card h2 {
+        margin: 0 0 6px;
+        font-size: 20px;
+      }
+      .chapters-card p {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .chapter-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 10px;
+      }
+      .chapter-btn {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        text-align: left;
+        padding: 11px 14px;
+        border-radius: 14px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      .chapter-btn:hover,
+      .chapter-btn.active {
+        background: var(--card-hover);
+        border-color: var(--lime);
+      }
+      .ts {
+        background: var(--lime);
+        color: var(--on-lime);
+        font-size: 11px;
+        font-weight: 800;
+        padding: 3px 8px;
+        border-radius: 999px;
+        flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      footer {
+        margin-top: 28px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      footer a {
+        color: var(--lime);
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="/">
+          <span class="brand-mark">N</span>
+          <span>NORYVA</span>
+        </a>
+        <div class="actions">
+          <a class="btn btn-ghost" href="/">Return to website</a>
+          <a
+            class="btn btn-lime"
+            href="./noryva-a-to-z-walkthrough.mp4"
+            download="noryva-a-to-z-walkthrough.mp4"
+          >
+            Download MP4 (7.5 MB)
+          </a>
+        </div>
+      </header>
+
+      <h1>Complete A–Z Video Walkthrough</h1>
+      <p class="subtitle">
+        A step-by-step Full HD guide covering account creation, login, password reset, guided setup,
+        dashboard navigation, income &amp; expenses, receipt vault, Nigeria Tax Act 2025 worked
+        examples (PIT with Rent Relief, CIT &amp; 4% Development Levy, VAT 7.5%), global profiles,
+        deadline calendar, exports, and 30-minute auto-logout.
+      </p>
+
+      <div class="player-card">
+        <video
+          id="guideVideo"
+          controls
+          playsinline
+          preload="metadata"
+          poster="./noryva-walkthrough-poster.png"
+        >
+          <source src="./noryva-a-to-z-walkthrough.mp4" type="video/mp4" />
+          Your browser does not support embedded video playback.
+          <a href="./noryva-a-to-z-walkthrough.mp4" download>Download the MP4 video here.</a>
+        </video>
+        <div class="meta-bar">
+          <span>Full HD 1920×1080 · H.264 MP4 · 2 min 36 sec · 16 chapters · 7.5 MB</span>
+          <span>Direct file: <code>/videos/noryva-a-to-z-walkthrough.mp4</code></span>
+        </div>
+      </div>
+
+      <section class="chapters-card">
+        <h2>Jump to Any Chapter</h2>
+        <p>Click a timestamp below to jump straight to that section of the guide.</p>
+        <div class="chapter-grid" id="chapterGrid"></div>
+      </section>
+
+      <footer>
+        All tax calculations shown are estimates only — verify with your tax authority or advisor
+        before filing. Need help? Email
+        <a href="mailto:ayomidelee11@gmail.com">ayomidelee11@gmail.com</a>.
+      </footer>
+    </div>
+
+    <script>
+      const chapters = [
+        [0, '00:00', 'Intro & Chapter Overview'],
+        [6, '00:06', 'Homepage & Site Map'],
+        [15, '00:15', 'Login, Sign-Up & Google'],
+        [25, '00:25', 'Forgot & Reset Password'],
+        [35, '00:35', 'Guided Setup & Modes'],
+        [44, '00:44', 'Dashboard & Profile Menu'],
+        [54, '00:54', 'Income, Expenses & Drafts'],
+        [65, '01:05', 'Receipt Vault'],
+        [73, '01:13', 'What Do I Owe, and When?'],
+        [83, '01:23', 'Nigeria PIT + Rent Relief'],
+        [95, '01:35', 'CIT & 4% Development Levy'],
+        [106, '01:46', 'VAT 7.5% & Input Credit'],
+        [116, '01:56', 'Global Rules & Phases'],
+        [126, '02:06', 'Deadlines & .ics Export'],
+        [136, '02:16', 'Reports, Expert & Plans'],
+        [145, '02:25', 'Auto-Logout & Resume'],
+      ];
+      const video = document.getElementById('guideVideo');
+      const grid = document.getElementById('chapterGrid');
+      const buttons = [];
+
+      chapters.forEach(([sec, label, title], idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chapter-btn' + (idx === 0 ? ' active' : '');
+        btn.innerHTML = `<span class="ts">${label}</span><span>${title}</span>`;
+        btn.addEventListener('click', () => {
+          video.currentTime = sec;
+          video.play().catch(() => {});
+          buttons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+        grid.appendChild(btn);
+        buttons.push(btn);
+      });
+
+      video.addEventListener('timeupdate', () => {
+        const t = video.currentTime;
+        let current = 0;
+        for (let i = 0; i < chapters.length; i++) {
+          if (t >= chapters[i][0]) current = i;
+        }
+        buttons.forEach((b, i) => b.classList.toggle('active', i === current));
+      });
+    </script>
+  </body>
+</html>
