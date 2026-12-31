@@ -28,7 +28,10 @@ interface UserLoginPageProps {
   onVerifyCode: (email: string, code: string) => Promise<boolean>;
   onResendCode: (email: string) => Promise<boolean>;
   onGoogleCredential: (idToken: string, rawNonce: string) => Promise<boolean>;
+  onForgotPassword?: (email: string) => void;
   onClearFeedback?: () => void;
+  initialMode?: 'signin' | 'signup';
+  initialEmail?: string;
   error: string | null;
   notice?: string | null;
   pendingVerifyEmail?: string | null;
@@ -42,7 +45,10 @@ export function UserLoginPage({
   onVerifyCode,
   onResendCode,
   onGoogleCredential,
+  onForgotPassword,
   onClearFeedback,
+  initialMode = 'signin',
+  initialEmail = '',
   error,
   notice,
   pendingVerifyEmail,
@@ -50,10 +56,10 @@ export function UserLoginPage({
 }: UserLoginPageProps) {
   const { theme } = useTheme();
   const [mode, setMode] = useState<'signin' | 'signup' | 'verify'>(
-    pendingVerifyEmail ? 'verify' : 'signin'
+    pendingVerifyEmail ? 'verify' : initialMode
   );
   const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState(pendingVerifyEmail || '');
+  const [email, setEmail] = useState(pendingVerifyEmail || initialEmail || '');
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [countryCode, setCountryCode] = useState<CountryCode>('NG');
@@ -412,6 +418,18 @@ export function UserLoginPage({
                     className="w-full h-10 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
                   />
                 </label>
+
+                {mode === 'signin' && onForgotPassword && (
+                  <div className="flex justify-end -mt-1">
+                    <button
+                      type="button"
+                      onClick={() => onForgotPassword(email.trim())}
+                      className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline transition-colors cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                )}
 
                 {mode === 'signup' && (
                   <>

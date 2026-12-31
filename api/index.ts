@@ -2668,6 +2668,113 @@ export function createApiApp(): express.Express {
     res.status(201).json({ ok: true, storedIn: 'local_fallback' });
   });
 
+  // Server-side forgot-password check & email trigger (uses SUPABASE_SERVICE_ROLE_KEY strictly on server)
+  app.post('/api/auth/forgot-password', async (req, res) => {
+    const clientIp =
+      String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+      req.socket.remoteAddress ||
+      'unknown';
+
+    if (!checkFeedbackRateLimit(`pwdreset:${clientIp}`)) {
+      res.status(429).json({
+        ok: false,
+        status: 'rate_limited',
+        message: 'Too many requests. Please wait 15 minutes before trying again.',
+      });
+      return;
+    }
+
+    const normalizedEmail = String(req.body?.email ?? '').trim().toLowerCase();
+    if (
+      !normalizedEmail ||
+      normalizedEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      res.status(400).json({
+        ok: false,
+        status: 'invalid_email',
+        message: 'Please enter a valid email address.',
+      });
+      return;
+    }
+
+    const sb = getSupabaseAdmin();
+    if (!sb) {
+      res.status(503).json({
+        ok: false,
+        status: 'send_failed',
+        message: "We couldn't send the link. Please try again later.",
+      });
+      return;
+    }
+
+    try {
+      let found = false;
+      const perPage = 1000;
+      const maxPages = 25;
+      for (let page = 1; page <= maxPages; page += 1) {
+        const { data, error } = await sb.auth.admin.listUsers({ page, perPage });
+        if (error) {
+          console.error('Forgot-password lookup error:', error.message);
+          res.status(502).json({
+            ok: false,
+            status: 'send_failed',
+            message: "We couldn't send the link. Please try again later.",
+          });
+          return;
+        }
+        const users = data?.users || [];
+        if (users.some((u) => (u.email || '').trim().toLowerCase() === normalizedEmail)) {
+          found = true;
+          break;
+        }
+        if (users.length < perPage) {
+          break;
+        }
+      }
+
+      if (!found) {
+        res.status(404).json({
+          ok: false,
+          status: 'not_found',
+          message: "This email hasn't been registered.",
+        });
+        return;
+      }
+
+      const redirectTo = `${resolveSafeCallbackOrigin(req)}/reset-password`;
+      const { error: resetError } = await sb.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo,
+      });
+
+      if (resetError) {
+        console.error('Forgot-password email send error:', resetError.message);
+        res.status(502).json({
+          ok: false,
+          status: 'send_failed',
+          message: "We couldn't send the link. Please try again later.",
+        });
+        return;
+      }
+
+      res.status(200).json({
+        ok: true,
+        status: 'sent',
+        message: "We've sent a reset link to your email.",
+      });
+    } catch (err) {
+      console.error(
+        'Forgot-password unexpected error:',
+        err instanceof Error ? err.message : String(err)
+      );
+      res.status(500).json({
+        ok: false,
+        status: 'send_failed',
+        message: "We couldn't send the link. Please try again later.",
+      });
+    }
+  });
+
   // Admin-only: list all feedback entries
   app.get('/api/admin/feedback', requireAdminAuth, async (req, res) => {
     const statusFilter = cleanText(req.query.status, 16).toLowerCase();

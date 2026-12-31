@@ -229,6 +229,86 @@ export async function resendEmailOtpCode(email: string): Promise<void> {
   }
 }
 
+export type PasswordResetRequestResult =
+  | { status: 'sent'; message: string }
+  | { status: 'not_found'; message: string }
+  | { status: 'rate_limited'; message: string }
+  | { status: 'invalid_email'; message: string }
+  | { status: 'send_failed'; message: string };
+
+export async function requestPasswordReset(email: string): Promise<PasswordResetRequestResult> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return {
+      status: 'invalid_email',
+      message: 'Please enter a valid email address.',
+    };
+  }
+
+  try {
+    const res = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleanEmail }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.status === 'sent') {
+      return {
+        status: 'sent',
+        message: "We've sent a reset link to your email.",
+      };
+    }
+    if (res.status === 404 || data.status === 'not_found') {
+      return {
+        status: 'not_found',
+        message: "This email hasn't been registered.",
+      };
+    }
+    if (res.status === 429 || data.status === 'rate_limited') {
+      return {
+        status: 'rate_limited',
+        message:
+          typeof data.message === 'string' && data.message
+            ? data.message
+            : 'Too many requests. Please wait 15 minutes before trying again.',
+      };
+    }
+    if (res.status === 400 || data.status === 'invalid_email') {
+      return {
+        status: 'invalid_email',
+        message: 'Please enter a valid email address.',
+      };
+    }
+    return {
+      status: 'send_failed',
+      message: "We couldn't send the link. Please try again later.",
+    };
+  } catch {
+    return {
+      status: 'send_failed',
+      message: "We couldn't send the link. Please try again later.",
+    };
+  }
+}
+
+export async function updateRecoveredPassword(newPassword: string): Promise<void> {
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error('Password must be at least 6 characters.');
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) {
+    const lower = error.message.toLowerCase();
+    if (lower.includes('expired') || lower.includes('session') || lower.includes('invalid')) {
+      throw new Error('This password reset link has expired or was already used. Please request a new one.');
+    }
+    if (lower.includes('same password') || lower.includes('different from the old')) {
+      throw new Error('Please choose a password that is different from your previous password.');
+    }
+    throw new Error(error.message);
+  }
+}
+
 export const GOOGLE_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ||
   '625215577851-sjf1c09hht4m6q14hn1ee70o8glq3gvc.apps.googleusercontent.com';

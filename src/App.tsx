@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { ThemeProvider } from '@/src/components/ThemeContext';
 import { MarketingPage } from '@/src/components/MarketingPage';
 import { WorkspaceShell } from '@/src/components/workspace/WorkspaceShell';
+import type { RecoveryState } from '@/src/components/ResetPasswordPage';
 import {
   ensureUserProvisioned,
   logOutUser,
@@ -34,6 +35,8 @@ const LazyLegalPage = lazy(() => import('@/src/components/LegalPage'));
 const LazyFeedbackPage = lazy(() => import('@/src/components/FeedbackPage'));
 const LazyResourcesPage = lazy(() => import('@/src/components/ResourcesPage'));
 const LazyUserLoginPage = lazy(() => import('@/src/components/UserLoginPage'));
+const LazyForgotPasswordPage = lazy(() => import('@/src/components/ForgotPasswordPage'));
+const LazyResetPasswordPage = lazy(() => import('@/src/components/ResetPasswordPage'));
 const LazyAdminPanel = lazy(() =>
   import('@/src/components/admin/AdminPanel').then((m) => ({ default: m.AdminPanel }))
 );
@@ -48,13 +51,59 @@ type RoutePath =
   | '/privacy'
   | '/terms'
   | '/login'
+  | '/forgot-password'
+  | '/reset-password'
   | '/workspace'
   | '/admin'
   | '/admin/feedback'
   | '/admin/login';
 
+const RECOVERY_SESSION_KEY = 'noryva-password-recovery-active';
+
+function hasRecoveryFlag(): boolean {
+  try {
+    return window.sessionStorage.getItem(RECOVERY_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setRecoveryFlag(active: boolean): void {
+  try {
+    if (active) {
+      window.sessionStorage.setItem(RECOVERY_SESSION_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(RECOVERY_SESSION_KEY);
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+function parseRecoveryUrlError(): string | null {
+  const hashRaw = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  const hashParams = new URLSearchParams(hashRaw);
+  const searchParams = new URLSearchParams(window.location.search);
+  const code = hashParams.get('error_code') || searchParams.get('error_code') || '';
+  const err = hashParams.get('error') || searchParams.get('error') || '';
+  const desc = hashParams.get('error_description') || searchParams.get('error_description') || '';
+
+  if (!err && !code && !desc) return null;
+  const lower = `${code} ${desc}`.toLowerCase();
+  if (lower.includes('expired') || lower.includes('otp_expired')) {
+    return 'This password reset link has expired. Please request a new reset link below.';
+  }
+  if (lower.includes('invalid') || lower.includes('access_denied')) {
+    return 'This password reset link is invalid or has already been used. Please request a new reset link below.';
+  }
+  return 'We could not verify this password reset link. Please request a new reset link below.';
+}
+
 function resolveRoute(): RoutePath {
   const path = window.location.pathname;
+  if (window.location.hash.includes('type=recovery')) return '/reset-password';
   if (path === '/admin/login' || path.startsWith('/admin/login/')) return '/admin/login';
   if (path === '/admin/feedback' || path.startsWith('/admin/feedback/')) return '/admin/feedback';
   if (path === '/admin' || path.startsWith('/admin/')) return '/admin';
@@ -62,6 +111,8 @@ function resolveRoute(): RoutePath {
   if (path === '/terms' || path.startsWith('/terms/')) return '/terms';
   if (path === '/feedback' || path.startsWith('/feedback/')) return '/feedback';
   if (path === '/resources' || path.startsWith('/resources/')) return '/resources';
+  if (path === '/forgot-password' || path.startsWith('/forgot-password/')) return '/forgot-password';
+  if (path === '/reset-password' || path.startsWith('/reset-password/')) return '/reset-password';
   if (path === '/login' || path.startsWith('/login/')) return '/login';
   if (path === '/help' || path.startsWith('/help/')) return '/help';
   if (path === '/workspace' || path.startsWith('/workspace/')) return '/workspace';
@@ -90,9 +141,15 @@ function NoryvaApp() {
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [forgotEmailPrefill, setForgotEmailPrefill] = useState('');
+  const [loginInitialMode, setLoginInitialMode] = useState<'signin' | 'signup'>('signin');
+  const [loginInitialEmail, setLoginInitialEmail] = useState('');
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
   const [pendingPlan, setPendingPlan] = useState<PlanCadence | null>(null);
   const [feedbackSource, setFeedbackSource] = useState<'footer' | 'dashboard' | 'web'>('web');
+  const [recoveryState, setRecoveryState] = useState<RecoveryState>('checking');
+  const [recoveryExpiredMsg, setRecoveryExpiredMsg] = useState<string | null>(null);
+  const recoveryActiveRef = useRef(hasRecoveryFlag());
 
   const navigate = (target: RoutePath) => {
     if (window.location.pathname !== target) {
@@ -117,16 +174,103 @@ function NoryvaApp() {
 
   useEffect(() => {
     let active = true;
+    let recoveryTimeoutId: number | null = null;
 
+    const initialPath = window.location.pathname;
+    const isResetRouteInitial =
+      initialPath === '/reset-password' ||
+      initialPath.startsWith('/reset-password/') ||
+      window.location.hash.includes('type=recovery');
     const isConfirmedRedirect = window.location.search.includes('confirmed=1');
+    const initialUrlError = isResetRouteInitial ? parseRecoveryUrlError() : null;
+    const hasRecoveryTokenInUrl =
+      window.location.hash.includes('type=recovery') ||
+      (isResetRouteInitial &&
+        (window.location.hash.includes('access_token=') ||
+          window.location.search.includes('code=')));
     const isOAuthReturn =
       !isConfirmedRedirect &&
+      !isResetRouteInitial &&
       (window.location.hash.includes('access_token=') ||
         window.location.search.includes('code=') ||
         window.location.hash.includes('error='));
 
+    const markRecoveryReady = () => {
+      if (!active) return;
+      if (recoveryTimeoutId !== null) {
+        window.clearTimeout(recoveryTimeoutId);
+        recoveryTimeoutId = null;
+      }
+      recoveryActiveRef.current = true;
+      setRecoveryFlag(true);
+      setRecoveryExpiredMsg(null);
+      setRecoveryState('ready');
+      setAuthError(null);
+      if (window.location.pathname !== '/reset-password' || window.location.hash || window.location.search) {
+        window.history.replaceState({}, '', '/reset-password');
+      }
+      setRoute('/reset-password');
+      setAuthReady(true);
+    };
+
     const hydrateUser = async (user: AuthUser | null, event?: string) => {
       if (!active) return;
+
+      const currentPath = window.location.pathname;
+      const onResetRoute =
+        currentPath === '/reset-password' ||
+        currentPath.startsWith('/reset-password/') ||
+        window.location.hash.includes('type=recovery');
+
+      // Dedicated PASSWORD_RECOVERY flow: stay on /reset-password, never redirect to /workspace
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthUser(user);
+        markRecoveryReady();
+        return;
+      }
+
+      if (onResetRoute) {
+        if (initialUrlError) {
+          recoveryActiveRef.current = false;
+          setRecoveryFlag(false);
+          setRecoveryExpiredMsg(initialUrlError);
+          setRecoveryState('invalid');
+          window.history.replaceState({}, '', '/reset-password');
+          setRoute('/reset-password');
+          setAuthReady(true);
+          return;
+        }
+        if (user && (recoveryActiveRef.current || hasRecoveryTokenInUrl || hasRecoveryFlag())) {
+          setAuthUser(user);
+          markRecoveryReady();
+          return;
+        }
+        if (!user && hasRecoveryTokenInUrl) {
+          // Wait briefly for Supabase detectSessionInUrl / PKCE exchange to finish
+          setRecoveryState('checking');
+          if (recoveryTimeoutId === null) {
+            recoveryTimeoutId = window.setTimeout(() => {
+              if (!active || recoveryActiveRef.current) return;
+              setRecoveryFlag(false);
+              setRecoveryState('invalid');
+              setRecoveryExpiredMsg(
+                'This password reset link has expired, was already used, or is incomplete. Please request a new reset link.'
+              );
+              window.history.replaceState({}, '', '/reset-password');
+              setAuthReady(true);
+            }, 1500);
+          }
+          return;
+        }
+        if (!recoveryActiveRef.current && !hasRecoveryFlag()) {
+          setRecoveryState('invalid');
+          setRecoveryExpiredMsg(
+            'This password reset link is missing, expired, or has already been used. Please request a new reset link.'
+          );
+        }
+        setAuthReady(true);
+        return;
+      }
 
       // If arriving from an email confirmation link (?confirmed=1), always sign out and show login banner
       if (isConfirmedRedirect) {
@@ -143,6 +287,14 @@ function NoryvaApp() {
         setAuthNotice('Account confirmed. Please log in.');
         window.history.replaceState({}, '', '/login');
         setRoute('/login');
+        setAuthReady(true);
+        return;
+      }
+
+      // If a recovery session is still active in memory, keep user on /reset-password until password is changed
+      if (user && recoveryActiveRef.current) {
+        setAuthUser(user);
+        setRoute('/reset-password');
         setAuthReady(true);
         return;
       }
@@ -171,12 +323,12 @@ function NoryvaApp() {
           setWallet(data.wallet);
           setSubscription(data.subscription);
           if (isOAuthReturn || event === 'SIGNED_IN') {
-            const currentPath = window.location.pathname;
-            if (currentPath === '/' || currentPath === '/login' || currentPath.startsWith('/login/')) {
+            const pathNow = window.location.pathname;
+            if (pathNow === '/' || pathNow === '/login' || pathNow.startsWith('/login/')) {
               window.history.replaceState({}, '', '/workspace');
               setRoute('/workspace');
             } else if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
-              window.history.replaceState({}, '', currentPath);
+              window.history.replaceState({}, '', pathNow);
             }
           }
         } catch (err) {
@@ -202,6 +354,7 @@ function NoryvaApp() {
 
     return () => {
       active = false;
+      if (recoveryTimeoutId !== null) window.clearTimeout(recoveryTimeoutId);
       listener.subscription.unsubscribe();
     };
   }, []);
@@ -324,9 +477,28 @@ function NoryvaApp() {
   };
 
   const handleSignOut = async () => {
+    recoveryActiveRef.current = false;
+    setRecoveryFlag(false);
     await logOutUser();
     setPendingPlan(null);
     navigate('/');
+  };
+
+  const handlePasswordUpdated = async () => {
+    recoveryActiveRef.current = false;
+    setRecoveryFlag(false);
+    await supabase.auth.signOut();
+    setAuthUser(null);
+    setProfile(null);
+    setWallet(null);
+    setSubscription(null);
+    setPendingVerifyEmail(null);
+    setAuthError(null);
+    setRecoveryExpiredMsg(null);
+    setRecoveryState('invalid');
+    setAuthNotice('Password updated. Please log in.');
+    window.history.replaceState({}, '', '/login');
+    setRoute('/login');
   };
 
   const handleSelectPlanFromMarketing = (cadence: PlanCadence) => {
@@ -410,9 +582,74 @@ function NoryvaApp() {
     );
   }
 
+  // Public Forgot Password page (/forgot-password)
+  if (route === '/forgot-password') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyForgotPasswordPage
+          initialEmail={forgotEmailPrefill}
+          onBackHome={() => navigate('/')}
+          onBackToLogin={() => {
+            setAuthError(null);
+            setLoginInitialMode('signin');
+            navigate('/login');
+          }}
+          onCreateAccount={(prefillEmail) => {
+            setAuthError(null);
+            setAuthNotice(null);
+            setLoginInitialMode('signup');
+            setLoginInitialEmail(prefillEmail);
+            navigate('/login');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // Public Password Recovery page (/reset-password — never auto-redirects to /workspace)
+  if (route === '/reset-password') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyResetPasswordPage
+          recoveryState={recoveryState}
+          expiredMessage={recoveryExpiredMsg}
+          onBackHome={() => navigate('/')}
+          onBackToLogin={async () => {
+            recoveryActiveRef.current = false;
+            setRecoveryFlag(false);
+            if (authUser) {
+              await supabase.auth.signOut();
+              setAuthUser(null);
+              setProfile(null);
+              setWallet(null);
+              setSubscription(null);
+            }
+            setAuthError(null);
+            navigate('/login');
+          }}
+          onRequestNewLink={async () => {
+            recoveryActiveRef.current = false;
+            setRecoveryFlag(false);
+            if (authUser) {
+              await supabase.auth.signOut();
+              setAuthUser(null);
+              setProfile(null);
+              setWallet(null);
+              setSubscription(null);
+            }
+            setAuthError(null);
+            setAuthNotice(null);
+            navigate('/forgot-password');
+          }}
+          onPasswordUpdated={handlePasswordUpdated}
+        />
+      </Suspense>
+    );
+  }
+
   // Separate Customer / Member Login page (/login)
   if (route === '/login') {
-    if (authUser && profile && wallet) {
+    if (authUser && profile && wallet && !recoveryActiveRef.current) {
       return (
         <WorkspaceShell
           profile={profile}
@@ -442,10 +679,18 @@ function NoryvaApp() {
           onVerifyCode={handleVerifyEmailCode}
           onResendCode={handleResendEmailCode}
           onGoogleCredential={handleGoogleCredential}
+          onForgotPassword={(prefill) => {
+            setForgotEmailPrefill(prefill);
+            setAuthError(null);
+            setAuthNotice(null);
+            navigate('/forgot-password');
+          }}
           onClearFeedback={() => {
             setAuthError(null);
             setAuthNotice(null);
           }}
+          initialMode={loginInitialMode}
+          initialEmail={loginInitialEmail}
           error={authError}
           notice={authNotice}
           pendingVerifyEmail={pendingVerifyEmail}
@@ -457,6 +702,46 @@ function NoryvaApp() {
 
   // Authenticated Workspace (/workspace)
   if (route === '/workspace') {
+    if (recoveryActiveRef.current) {
+      return (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyResetPasswordPage
+            recoveryState={recoveryState}
+            expiredMessage={recoveryExpiredMsg}
+            onBackHome={() => navigate('/')}
+            onBackToLogin={async () => {
+              recoveryActiveRef.current = false;
+              setRecoveryFlag(false);
+              if (authUser) {
+                await supabase.auth.signOut();
+                setAuthUser(null);
+                setProfile(null);
+                setWallet(null);
+                setSubscription(null);
+              }
+              setAuthError(null);
+              navigate('/login');
+            }}
+            onRequestNewLink={async () => {
+              recoveryActiveRef.current = false;
+              setRecoveryFlag(false);
+              if (authUser) {
+                await supabase.auth.signOut();
+                setAuthUser(null);
+                setProfile(null);
+                setWallet(null);
+                setSubscription(null);
+              }
+              setAuthError(null);
+              setAuthNotice(null);
+              navigate('/forgot-password');
+            }}
+            onPasswordUpdated={handlePasswordUpdated}
+          />
+        </Suspense>
+      );
+    }
+
     if (!authReady || provisioning) {
       return (
         <div className="min-h-screen bg-[var(--bg-canvas)] flex flex-col items-center justify-center gap-3 text-[var(--text-primary)]">
@@ -476,6 +761,12 @@ function NoryvaApp() {
             onVerifyCode={handleVerifyEmailCode}
             onResendCode={handleResendEmailCode}
             onGoogleCredential={handleGoogleCredential}
+            onForgotPassword={(prefill) => {
+              setForgotEmailPrefill(prefill);
+              setAuthError(null);
+              setAuthNotice(null);
+              navigate('/forgot-password');
+            }}
             onClearFeedback={() => {
               setAuthError(null);
               setAuthNotice(null);
