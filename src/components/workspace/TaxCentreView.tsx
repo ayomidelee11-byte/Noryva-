@@ -15,9 +15,12 @@ import {
   type TaxCalculationResult,
 } from '@/src/lib/taxEngine';
 import { convertCurrency, formatCurrency } from '@/src/lib/currency';
+import type { AccountMode } from '@/src/lib/countryTaxModules';
+import type { WorkspaceTaxPreferences } from '@/src/lib/workspacePrefs';
 import {
   TRIAL_COST_PER_TRY,
   TRIAL_TOTAL_TRIES,
+  type CalendarItem,
   type CountryCode,
   type ExpenseTransaction,
   type FilingStatus,
@@ -28,6 +31,8 @@ import {
 } from '@/src/types';
 
 const LazyTaxAnalysisSheet = lazy(() => import('@/src/components/TaxAnalysisSheet'));
+const LazyNigeriaPhaseSuite = lazy(() => import('@/src/components/workspace/NigeriaPhaseSuite'));
+const LazyWhatDoIOweWizard = lazy(() => import('@/src/components/workspace/WhatDoIOweWizard'));
 
 interface TaxCentreViewProps {
   profile: UserProfile;
@@ -40,6 +45,11 @@ interface TaxCentreViewProps {
   isSubscribed: boolean;
   triesLeft: number;
   trialExhausted: boolean;
+  taxPrefs: WorkspaceTaxPreferences;
+  onChangeAccountMode: (mode: AccountMode) => void;
+  onOpenGuidedSetup: () => void;
+  onOpenTaxExpert: () => void;
+  onAddDeadlines: (items: Array<Omit<CalendarItem, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>) => Promise<void>;
   onRunTaxCalculation: () => Promise<boolean>;
   onOpenPlans: () => void;
   onUpdateProfile: (patch: Partial<Pick<UserProfile, 'countryCode' | 'filingStatus'>>) => Promise<void>;
@@ -65,6 +75,11 @@ export function TaxCentreView({
   isSubscribed,
   triesLeft,
   trialExhausted,
+  taxPrefs,
+  onChangeAccountMode,
+  onOpenGuidedSetup,
+  onOpenTaxExpert,
+  onAddDeadlines,
   onRunTaxCalculation,
   onOpenPlans,
   onUpdateProfile,
@@ -124,16 +139,25 @@ export function TaxCentreView({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 noryva-card rounded-3xl px-4 py-2.5">
-          <div>
-            <p className="text-[11px] text-[var(--text-secondary)]">Assessment Completeness</p>
-            <p className="font-display text-base font-bold text-[var(--text-primary)] tabular-nums">{completeness}%</p>
-          </div>
-          <div className="w-24 h-2.5 bg-[var(--bg-panel-subtle)] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#111418] dark:bg-[#CCFF33] rounded-full transition-all duration-300"
-              style={{ width: `${completeness}%` }}
-            />
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={onOpenGuidedSetup}
+            className="px-4 min-h-[40px] text-xs font-bold rounded-full bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer whitespace-nowrap"
+          >
+            Guided setup
+          </button>
+          <div className="flex items-center gap-3 noryva-card rounded-3xl px-4 py-2.5">
+            <div>
+              <p className="text-[11px] text-[var(--text-secondary)]">Assessment Completeness</p>
+              <p className="font-display text-base font-bold text-[var(--text-primary)] tabular-nums">{completeness}%</p>
+            </div>
+            <div className="w-24 h-2.5 bg-[var(--bg-panel-subtle)] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#111418] dark:bg-[#CCFF33] rounded-full transition-all duration-300"
+                style={{ width: `${completeness}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -145,6 +169,26 @@ export function TaxCentreView({
           <strong className="text-[var(--text-primary)]">Estimate only — not a government portal or legal filing.</strong> Figures below are deterministic illustrative estimates calculated from simplified schedule metadata ({serverRuleMeta?.ruleVersion || activeRule.ruleVersion}). Confirm final obligations with a qualified tax advisor.
         </span>
       </div>
+
+      {/* Modular Phase 1-3 Suite + Worked Examples + Individual/Business Switch */}
+      <Suspense fallback={<div className="h-40 noryva-card rounded-3xl flex items-center justify-center text-xs text-[var(--text-secondary)]">Loading tax modules...</div>}>
+        <LazyNigeriaPhaseSuite
+          countryCode={profile.countryCode}
+          accountMode={taxPrefs.accountMode}
+          taxPrefs={taxPrefs}
+          onChangeAccountMode={onChangeAccountMode}
+          onOpenTaxExpert={onOpenTaxExpert}
+        />
+      </Suspense>
+
+      {/* "What do I owe, and when?" Questionnaire */}
+      <Suspense fallback={<div className="h-32 noryva-card rounded-3xl flex items-center justify-center text-xs text-[var(--text-secondary)]">Loading questionnaire...</div>}>
+        <LazyWhatDoIOweWizard
+          countryCode={profile.countryCode}
+          accountMode={taxPrefs.accountMode}
+          onAddDeadlines={onAddDeadlines}
+        />
+      </Suspense>
 
       {/* Guided 4-Step Workflow Tabs */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 noryva-card rounded-3xl p-2">

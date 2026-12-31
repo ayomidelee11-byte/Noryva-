@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   CalendarClock,
   Coins,
+  FolderArchive,
   Globe2,
   HelpCircle,
   Home,
@@ -13,6 +14,7 @@ import {
   MessageSquareHeart,
   MessageSquareText,
   PlayCircle,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/src/components/BrandMark';
@@ -32,9 +34,24 @@ import {
   exportAnnualTaxReportPdf,
   exportDashboardPng,
   exportQuarterlyTaxReportPdf,
+  exportReceiptIndexCsv,
   exportSummaryPdf,
+  exportTaxReadyPackPdf,
   exportTransactionsCsv,
 } from '@/src/lib/exports';
+import {
+  getStatutoryDeadlinesForCountry,
+  LAST_CHECKED_DATE,
+  type AccountMode,
+} from '@/src/lib/countryTaxModules';
+import {
+  DEFAULT_TAX_PREFS,
+  loadReceiptVault,
+  loadTaxPreferences,
+  saveTaxPreferences,
+  type ReceiptVaultRecord,
+  type WorkspaceTaxPreferences,
+} from '@/src/lib/workspacePrefs';
 import {
   addCalendarItemDoc,
   addExpenseDoc,
@@ -83,8 +100,11 @@ import {
 
 const LazyAiAssistantDrawer = lazy(() => import('@/src/components/workspace/AiAssistantDrawer'));
 const LazyDemoWalkthroughModal = lazy(() => import('@/src/components/demo/DemoWalkthroughModal'));
+const LazyReceiptVaultView = lazy(() => import('@/src/components/workspace/ReceiptVaultView'));
+const LazyAskTaxExpertView = lazy(() => import('@/src/components/workspace/AskTaxExpertView'));
+const LazyGuidedSetupModal = lazy(() => import('@/src/components/workspace/GuidedSetupModal'));
 
-type WorkspaceTab = 'overview' | 'income' | 'expenses' | 'tax' | 'reports';
+type WorkspaceTab = 'overview' | 'income' | 'expenses' | 'tax' | 'receipts' | 'reports' | 'expert';
 
 interface WorkspaceShellProps {
   profile: UserProfile;
@@ -122,10 +142,11 @@ export function WorkspaceShell({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [exportBusy, setExportBusy] = useState<'CSV' | 'PDF' | 'PNG' | 'QUARTERLY' | 'ANNUAL' | null>(null);
+  const [exportBusy, setExportBusy] = useState<'CSV' | 'PDF' | 'PNG' | 'QUARTERLY' | 'ANNUAL' | 'PACK' | null>(null);
   const [supportTickets, setSupportTickets] = useState<PriorityTicketItem[]>([]);
   const [aiOpen, setAiOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [guidedSetupOpen, setGuidedSetupOpen] = useState(false);
   const [subModalOpen, setSubModalOpen] = useState(Boolean(pendingPlan));
   const [upgradeTargetPlan, setUpgradeTargetPlan] = useState<PlanCadence | null>(pendingPlan);
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePromptState | null>(null);
@@ -139,6 +160,9 @@ export function WorkspaceShell({
   const [aiMessages, setAiMessages] = useState<AiConversationMessage[]>([]);
   const [exportEvents, setExportEvents] = useState<ExportEvent[]>([]);
   const [liveRules, setLiveRules] = useState<TaxRuleMetadata[]>([]);
+  const [taxPrefs, setTaxPrefs] = useState<WorkspaceTaxPreferences>(DEFAULT_TAX_PREFS);
+  const [receipts, setReceipts] = useState<ReceiptVaultRecord[]>([]);
+  const [receiptStorageReady, setReceiptStorageReady] = useState(false);
 
   const dashboardRef = useRef<HTMLDivElement>(null);
 
@@ -158,9 +182,11 @@ export function WorkspaceShell({
       setLoading(true);
       setLoadError(null);
       try {
-        const [data, supaRules] = await Promise.all([
+        const [data, supaRules, loadedPrefs, vault] = await Promise.all([
           loadWorkspaceData(profile.uid),
           fetchTaxRulesFromSupabase().catch(() => []),
+          loadTaxPreferences(profile.uid, profile.filingStatus),
+          loadReceiptVault(profile.uid),
         ]);
         if (!active) return;
         setIncome(data.income);
@@ -170,6 +196,20 @@ export function WorkspaceShell({
         setSavedAssessments(data.taxAssessments);
         setAiMessages(data.aiMessages);
         setExportEvents(data.exports);
+        setTaxPrefs(loadedPrefs);
+        setReceipts(vault.records);
+        setReceiptStorageReady(vault.storageReady);
+        if (!loadedPrefs.guidedSetupCompleted) {
+          try {
+            const seenKey = `noryva-setup-prompted:${profile.uid}`;
+            if (!window.sessionStorage.getItem(seenKey)) {
+              window.sessionStorage.setItem(seenKey, '1');
+              setGuidedSetupOpen(true);
+            }
+          } catch {
+            // Ignore sessionStorage restrictions
+          }
+        }
         // Hydrate authoritative per-account trial balance from the server
         try {
           const { data: sessionData } = await supabase.auth.getSession();
@@ -680,6 +720,170 @@ export function WorkspaceShell({
     }
   };
 
+  const handleExportTaxReadyPack = async (year: number) => {
+    setExportBusy('PACK');
+    try {
+      const rc = profile.defaultCurrency;
+      const inYear = (dateStr: string) => Number(dateStr.slice(0, 4)) === year;
+      const yInc = income.filter((i) => inYear(i.date));
+      const yExp = expenses.filter((e) => inYear(e.date));
+      const totalIncome = yInc.reduce((s, i) => s + convertCurrency(i.amount, i.currency, rc), 0);
+      const totalExpenses = yExp.reduce((s, e) => s + convertCurrency(e.amount, e.currency, rc), 0);
+      const deductibleTotal = yExp
+        .filter((e) => e.deductibility === 'deductible')
+        .reduce((s, e) => s + convertCurrency(e.amount, e.currency, rc), 0);
+
+      const estAnnual = calculateTaxEstimate({
+        countryCode: profile.countryCode,
+        filingStatus: profile.filingStatus,
+        declaredIncome: convertCurrency(totalIncome, rc, activeRule.currency),
+        eligibleAdjustments: convertCurrency(deductibleTotal, rc, activeRule.currency),
+        overrideRuleVersion: serverRuleMeta?.ruleVersion,
+      });
+      const estimatedTax = convertCurrency(estAnnual.estimatedTax, estAnnual.currency, rc);
+      const taxableBasis = convertCurrency(estAnnual.taxableBasis, estAnnual.currency, rc);
+      const yearReceipts = receipts.filter((r) => r.taxYear === year);
+
+      await exportTaxReadyPackPdf({
+        displayName: profile.displayName,
+        accountMode: taxPrefs.accountMode,
+        countryName: activeRule.countryName,
+        ruleVersion: serverRuleMeta?.ruleVersion || activeRule.ruleVersion,
+        taxYear: year,
+        currency: rc,
+        totalIncome,
+        totalExpenses,
+        deductibleTotal,
+        taxableBasis,
+        estimatedTax,
+        effectiveRate: estAnnual.effectiveRate,
+        receiptCount: yearReceipts.length,
+        formulaText:
+          profile.countryCode === 'NG' && taxPrefs.accountMode === 'business'
+            ? 'Small company (<= NGN 100M turnover & <= NGN 250M assets): NGN 0. Else: Profit x (30% CIT + 4% Development Levy).'
+            : profile.countryCode === 'NG'
+              ? 'Taxable = Gross - (Pension + NHF + NHIS + min(20% x Rent, NGN 500,000)), then progressive bands 0%-25%.'
+              : 'Taxable Basis = Declared Income - Standard Allowance - Eligible Adjustments, then statutory progressive brackets.',
+        legalSource:
+          profile.countryCode === 'NG'
+            ? 'Nigeria Tax Act 2025 & Nigeria Tax Administration Act 2025'
+            : `${activeRule.countryName} statutory reference (${activeRule.ruleVersion})`,
+        lastChecked: LAST_CHECKED_DATE,
+        receipts: yearReceipts.map((r) => ({
+          fileName: r.fileName,
+          taxYear: r.taxYear,
+          deductibility: r.deductibility,
+          notes: r.notes,
+        })),
+        notes: [
+          'Estimates only — verify final amounts with a licensed tax professional or tax authority before filing.',
+          ...activeRule.notes,
+        ],
+      });
+      await recordExport('PDF', `${year} Tax-Ready Report Pack`, yInc.length + yExp.length + yearReceipts.length);
+      showToast(`${year} Tax-Ready Report Pack PDF downloaded. No points used.`);
+    } catch {
+      showToast('Could not generate Tax-Ready Report Pack.');
+    } finally {
+      setExportBusy(null);
+    }
+  };
+
+  const handleExportReceiptIndexCsv = () => {
+    if (receipts.length === 0) {
+      showToast('No receipts in your vault yet.');
+      return;
+    }
+    const count = exportReceiptIndexCsv(receipts);
+    recordExport('CSV', 'Receipt Vault Index', count).catch(() => undefined);
+    showToast(`Receipt index CSV exported (${count} files).`);
+  };
+
+  const handleChangeAccountMode = async (mode: AccountMode) => {
+    const nextPrefs: WorkspaceTaxPreferences = {
+      ...taxPrefs,
+      accountMode: mode,
+    };
+    setTaxPrefs(nextPrefs);
+    await saveTaxPreferences(profile.uid, nextPrefs);
+    const nextFiling = mode === 'business' ? 'company' : 'single';
+    if (profile.filingStatus !== nextFiling) {
+      await handleUpdateProfile({ filingStatus: nextFiling });
+    }
+    showToast(`Switched to ${mode === 'business' ? 'Business' : 'Individual'} mode.`);
+  };
+
+  const handleAddDeadlinesBatch = async (
+    items: Array<Omit<CalendarItem, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>
+  ) => {
+    const existingKeys = new Set(
+      calendarItems.map((c) => `${c.title.trim().toLowerCase()}|${c.dueDate.slice(0, 10)}`)
+    );
+    const toAdd = items.filter(
+      (i) => !existingKeys.has(`${i.title.trim().toLowerCase()}|${i.dueDate.slice(0, 10)}`)
+    );
+    if (toAdd.length === 0) {
+      showToast('All selected statutory deadlines are already in your calendar.');
+      return;
+    }
+    const added: CalendarItem[] = [];
+    for (const item of toAdd) {
+      const created = await addCalendarItemDoc(profile.uid, item);
+      added.push(created);
+    }
+    setCalendarItems((prev) => [...prev, ...added].sort((a, b) => a.dueDate.localeCompare(b.dueDate)));
+    showToast(`Added ${added.length} deadline ${added.length === 1 ? 'reminder' : 'reminders'} to your calendar.`);
+  };
+
+  const handleSeedStatutoryDeadlines = async () => {
+    const deadlines = getStatutoryDeadlinesForCountry(profile.countryCode, taxPrefs.accountMode);
+    await handleAddDeadlinesBatch(
+      deadlines.map((d) => ({
+        title: d.title,
+        dueDate: d.dueDate,
+        category: d.category,
+        countryCode: profile.countryCode,
+        completed: false,
+      }))
+    );
+  };
+
+  const handleCompleteGuidedSetup = async (result: {
+    countryCode: UserProfile['countryCode'];
+    defaultCurrency: CurrencyCode;
+    prefs: WorkspaceTaxPreferences;
+    seedDeadlines: boolean;
+  }) => {
+    setTaxPrefs(result.prefs);
+    await saveTaxPreferences(profile.uid, result.prefs);
+    const patch: Partial<Pick<UserProfile, 'countryCode' | 'defaultCurrency' | 'filingStatus'>> = {
+      defaultCurrency: result.defaultCurrency,
+      filingStatus: result.prefs.accountMode === 'business' ? 'company' : 'single',
+    };
+    if (result.countryCode !== profile.countryCode) {
+      patch.countryCode = result.countryCode;
+    }
+    await handleUpdateProfile(patch);
+    if (result.seedDeadlines) {
+      const targetCountry =
+        result.countryCode === profile.countryCode || result.countryCode === 'NG' || isSubscribed
+          ? result.countryCode
+          : profile.countryCode;
+      const deadlines = getStatutoryDeadlinesForCountry(targetCountry, result.prefs.accountMode);
+      await handleAddDeadlinesBatch(
+        deadlines.map((d) => ({
+          title: d.title,
+          dueDate: d.dueDate,
+          category: d.category,
+          countryCode: targetCountry,
+          completed: false,
+        }))
+      );
+    }
+    setGuidedSetupOpen(false);
+    showToast('Guided setup saved. You can update this anytime.');
+  };
+
   const handleSubmitSupportTicket = async (payload: {
     subject: string;
     category: 'Tax Calculation' | 'Reports & Exports' | 'Billing & Plan' | 'Account & Security' | 'General';
@@ -880,12 +1084,19 @@ export function WorkspaceShell({
     return { authorizationUrl: result.authorizationUrl, openedNewTab: false };
   };
 
-  const navItems: Array<{ id: WorkspaceTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const navItems: Array<{
+    id: WorkspaceTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string;
+  }> = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'income', label: 'Income', icon: ArrowDownLeft },
     { id: 'expenses', label: 'Expenses', icon: ArrowUpRight },
     { id: 'tax', label: 'Tax Centre', icon: Globe2 },
+    { id: 'receipts', label: 'Receipt Vault', icon: FolderArchive },
     { id: 'reports', label: 'Reports & Calendar', icon: CalendarClock },
+    { id: 'expert', label: 'Ask a Tax Expert', icon: UserCheck, badge: 'Soon' },
   ];
 
   const SidebarContent = (
@@ -923,7 +1134,16 @@ export function WorkspaceShell({
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate flex-1 text-left">{item.label}</span>
+              {item.badge && (
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                    active ? 'bg-[#111418]/15 text-[#111418]' : 'bg-[var(--bg-panel-subtle)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
             </button>
           );
         })}
@@ -1191,6 +1411,8 @@ export function WorkspaceShell({
               {activeTab === 'overview' && (
                 <OverviewView
                   profile={profile}
+                  accountMode={taxPrefs.accountMode}
+                  calendarItems={calendarItems}
                   reportingCurrency={profile.defaultCurrency}
                   onChangeCurrency={(c) => handleUpdateProfile({ defaultCurrency: c })}
                   income={income}
@@ -1202,6 +1424,7 @@ export function WorkspaceShell({
                   onExportPdf={handleExportPdf}
                   onExportPng={handleExportPng}
                   onNavigate={setActiveTab}
+                  onOpenGuidedSetup={() => setGuidedSetupOpen(true)}
                   onLoadSampleData={handleLoadSampleData}
                   onOpenAi={() => setAiOpen(true)}
                 />
@@ -1265,6 +1488,11 @@ export function WorkspaceShell({
                   isSubscribed={isSubscribed}
                   triesLeft={triesLeft}
                   trialExhausted={trialExhausted}
+                  taxPrefs={taxPrefs}
+                  onChangeAccountMode={handleChangeAccountMode}
+                  onOpenGuidedSetup={() => setGuidedSetupOpen(true)}
+                  onOpenTaxExpert={() => setActiveTab('expert')}
+                  onAddDeadlines={handleAddDeadlinesBatch}
                   onRunTaxCalculation={handleRunTaxCalculation}
                   onOpenPlans={() => setSubModalOpen(true)}
                   onUpdateProfile={handleUpdateProfile}
@@ -1273,9 +1501,28 @@ export function WorkspaceShell({
                 />
               )}
 
+              {activeTab === 'receipts' && (
+                <Suspense
+                  fallback={
+                    <div className="h-64 rounded-3xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] animate-pulse" />
+                  }
+                >
+                  <LazyReceiptVaultView
+                    uid={profile.uid}
+                    receipts={receipts}
+                    storageReady={receiptStorageReady}
+                    expenses={expenses}
+                    onReceiptsChange={setReceipts}
+                    onToast={showToast}
+                  />
+                </Suspense>
+              )}
+
               {activeTab === 'reports' && (
                 <ReportsCalendarView
                   countryCode={profile.countryCode}
+                  accountMode={taxPrefs.accountMode}
+                  receiptCount={receipts.length}
                   calendarItems={calendarItems}
                   exportEvents={exportEvents}
                   exportBusy={exportBusy}
@@ -1285,6 +1532,9 @@ export function WorkspaceShell({
                   onExportPng={handleExportPng}
                   onExportQuarterlyReport={handleExportQuarterlyReport}
                   onExportAnnualReport={handleExportAnnualReport}
+                  onExportTaxReadyPack={handleExportTaxReadyPack}
+                  onExportReceiptIndexCsv={handleExportReceiptIndexCsv}
+                  onSeedStatutoryDeadlines={handleSeedStatutoryDeadlines}
                   onSubmitSupportTicket={handleSubmitSupportTicket}
                   onAddCalendarItem={async (payload) => {
                     const created = await addCalendarItemDoc(profile.uid, payload);
@@ -1300,6 +1550,26 @@ export function WorkspaceShell({
                     setCalendarItems((prev) => prev.filter((c) => c.id !== id));
                   }}
                 />
+              )}
+
+              {activeTab === 'expert' && (
+                <Suspense
+                  fallback={
+                    <div className="h-64 rounded-3xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] animate-pulse" />
+                  }
+                >
+                  <LazyAskTaxExpertView
+                    uid={profile.uid}
+                    email={profile.email}
+                    countryCode={profile.countryCode}
+                    currency={profile.defaultCurrency}
+                    accountMode={taxPrefs.accountMode}
+                    incomeCount={income.length}
+                    expenseCount={expenses.length}
+                    receiptCount={receipts.length}
+                    assessmentCount={savedAssessments.length}
+                  />
+                </Suspense>
               )}
             </>
           )}
@@ -1387,6 +1657,19 @@ export function WorkspaceShell({
             open={demoOpen}
             onClose={() => setDemoOpen(false)}
             isAuthenticated
+          />
+        </Suspense>
+      )}
+      {/* Guided Setup Modal (skippable, never uses free tries) */}
+      {guidedSetupOpen && (
+        <Suspense fallback={null}>
+          <LazyGuidedSetupModal
+            open={guidedSetupOpen}
+            countryCode={profile.countryCode}
+            defaultCurrency={profile.defaultCurrency}
+            initialPrefs={taxPrefs}
+            onClose={() => setGuidedSetupOpen(false)}
+            onComplete={handleCompleteGuidedSetup}
           />
         </Suspense>
       )}

@@ -591,3 +591,152 @@ export async function exportAnnualTaxReportPdf(params: {
   );
 }
 
+export async function exportTaxReadyPackPdf(params: {
+  displayName: string;
+  accountMode: 'individual' | 'business';
+  countryName: string;
+  ruleVersion: string;
+  taxYear: number;
+  currency: CurrencyCode;
+  totalIncome: number;
+  totalExpenses: number;
+  deductibleTotal: number;
+  taxableBasis: number;
+  estimatedTax: number;
+  effectiveRate: number;
+  receiptCount: number;
+  formulaText: string;
+  legalSource: string;
+  lastChecked: string;
+  receipts: Array<{ fileName: string; taxYear: number; deductibility: string; notes?: string }>;
+  notes: string[];
+}): Promise<void> {
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+
+  drawReportHeader(
+    pdf,
+    `Noryva Tax-Ready Report Pack — ${params.taxYear}`,
+    `${params.accountMode === 'business' ? 'Business' : 'Individual'} preparation pack · ${params.countryName}`,
+    params.displayName,
+    `Rule: ${params.ruleVersion}  |  Source: ${params.legalSource}  |  Checked: ${params.lastChecked}`
+  );
+
+  let y = 60;
+  const rows: Array<[string, string]> = [
+    ['Account mode', params.accountMode === 'business' ? 'Business' : 'Individual'],
+    ['Total income recorded', formatCurrency(params.totalIncome, params.currency)],
+    ['Total expenses recorded', formatCurrency(params.totalExpenses, params.currency)],
+    ['Potentially deductible pool', formatCurrency(params.deductibleTotal, params.currency)],
+    ['Estimated taxable basis', formatCurrency(params.taxableBasis, params.currency)],
+    ['Estimated tax payable', formatCurrency(params.estimatedTax, params.currency)],
+    ['Effective rate', `${params.effectiveRate.toFixed(1)}%`],
+    ['Receipts attached in Vault', `${params.receiptCount}`],
+  ];
+
+  pdf.setTextColor(16, 30, 50);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(10.5);
+  pdf.text('1. Summary Totals & Tax Estimate', 14, y);
+  y += 6;
+
+  rows.forEach(([k, v], i) => {
+    pdf.setFillColor(i % 2 === 0 ? 250 : 243, i % 2 === 0 ? 251 : 245, i % 2 === 0 ? 253 : 249);
+    pdf.rect(14, y - 4, pageWidth - 28, 7.2, 'F');
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(55, 65, 81);
+    pdf.text(k, 17, y + 1);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setTextColor(17, 20, 24);
+    pdf.text(v, pageWidth - 17, y + 1, { align: 'right' });
+    y += 7.2;
+  });
+
+  y += 8;
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(10.5);
+  pdf.setTextColor(16, 30, 50);
+  pdf.text('2. Formula, Legal Source & Date Last Checked', 14, y);
+  y += 5.5;
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(8.2);
+  pdf.setTextColor(65, 80, 102);
+  const formulaLines = pdf.splitTextToSize(`Formula: ${params.formulaText}`, pageWidth - 28);
+  pdf.text(formulaLines, 14, y);
+  y += formulaLines.length * 4.3 + 2;
+  pdf.text(`Legal source: ${params.legalSource}`, 14, y);
+  y += 4.8;
+  pdf.text(`Date last checked: ${params.lastChecked}`, 14, y);
+  y += 8;
+
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(10.5);
+  pdf.setTextColor(16, 30, 50);
+  pdf.text('3. Receipt Vault Index', 14, y);
+  y += 5.5;
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(8);
+  pdf.setTextColor(65, 80, 102);
+
+  if (params.receipts.length === 0) {
+    pdf.text('No receipts stored in Receipt Vault for this pack yet.', 14, y);
+    y += 6;
+  } else {
+    for (const r of params.receipts.slice(0, 18)) {
+      if (y > pageHeight - 36) break;
+      const line = `• ${r.fileName} (${r.taxYear} · ${r.deductibility.replace('_', ' ')})${r.notes ? ` — ${r.notes}` : ''}`;
+      const wrapped = pdf.splitTextToSize(line, pageWidth - 28);
+      pdf.text(wrapped, 14, y);
+      y += wrapped.length * 4 + 1;
+    }
+  }
+
+  y += 5;
+  if (y < pageHeight - 34) {
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(9.5);
+    pdf.setTextColor(16, 30, 50);
+    pdf.text('4. Important Notes', 14, y);
+    y += 4.8;
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7.8);
+    pdf.setTextColor(80, 92, 110);
+    for (const note of params.notes.slice(0, 4)) {
+      if (y > pageHeight - 24) break;
+      const wrapped = pdf.splitTextToSize(`• ${note}`, pageWidth - 28);
+      pdf.text(wrapped, 14, y);
+      y += wrapped.length * 4 + 1;
+    }
+  }
+
+  drawReportFooterAndWatermark(pdf);
+  pdf.save(`noryva-tax-ready-pack-${params.taxYear}-${params.countryName.toLowerCase().replace(/\s+/g, '-')}.pdf`);
+}
+
+export function exportReceiptIndexCsv(
+  receipts: Array<{ fileName: string; taxYear: number; deductibility: string; fileSize: number; notes?: string; createdAt: string }>
+): number {
+  const headers = ['File Name', 'Tax Year', 'Deductibility', 'Size (Bytes)', 'Uploaded', 'Notes'];
+  const rows = [headers.map(escapeCsvValue).join(',')];
+  for (const r of receipts) {
+    rows.push(
+      [r.fileName, r.taxYear, r.deductibility, r.fileSize, r.createdAt.slice(0, 10), r.notes || '']
+        .map(escapeCsvValue)
+        .join(',')
+    );
+  }
+  const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `noryva-receipt-index-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  return receipts.length;
+}
+
+

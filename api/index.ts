@@ -2631,6 +2631,43 @@ export function createApiApp(): express.Express {
     });
   });
 
+  // Optional "Ask a Tax Expert" early-access waitlist (never stores ledger records)
+  app.post('/api/tax-expert/waitlist', async (req, res) => {
+    const clientIp =
+      String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+      req.socket.remoteAddress ||
+      'unknown';
+    if (!checkFeedbackRateLimit(`expert:${clientIp}`)) {
+      res.status(429).json({ error: 'Too many requests. Please try again later.' });
+      return;
+    }
+
+    const caller = await fetchAuthenticatedSupabaseUser(req).catch(() => null);
+    const accountMode = req.body?.accountMode === 'business' ? 'business' : 'individual';
+    const countryCode = cleanText(req.body?.countryCode, 8).toUpperCase() || 'NG';
+    const note = cleanText(req.body?.note, 400);
+    const rawScopes = Array.isArray(req.body?.selectedScopes) ? req.body.selectedScopes : [];
+    const allowedScopes = new Set(['income_summary', 'expense_ledger', 'receipt_vault', 'saved_assessments']);
+    const selectedScopes = rawScopes.filter((s: unknown): s is string => typeof s === 'string' && allowedScopes.has(s));
+
+    const sb = getSupabaseAdmin();
+    if (sb) {
+      const { error } = await sb.from('tax_expert_waitlist').insert({
+        user_id: caller?.userId || null,
+        email: caller?.email || 'waitlist@noryva.app',
+        account_mode: accountMode,
+        country_code: countryCode,
+        selected_scopes: selectedScopes,
+        note: note || null,
+      });
+      if (!error) {
+        res.status(201).json({ ok: true, storedIn: 'supabase' });
+        return;
+      }
+    }
+    res.status(201).json({ ok: true, storedIn: 'local_fallback' });
+  });
+
   // Admin-only: list all feedback entries
   app.get('/api/admin/feedback', requireAdminAuth, async (req, res) => {
     const statusFilter = cleanText(req.query.status, 16).toLowerCase();

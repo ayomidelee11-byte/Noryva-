@@ -38,27 +38,39 @@ const QUICK_START_GUIDES = [
     step: '03',
     title: 'Using the AI Assistant',
     summary:
-      'Select the floating Signal Gold assistant icon in the bottom-right corner to open the drawer. Inside the workspace, answers cite your recorded totals and active rule version without inventing tax rates.',
+      'Select the floating lime assistant icon in the bottom-right corner to open the drawer. Inside the workspace, answers cite your recorded totals and active rule version without inventing tax rates.',
     keywords: 'ai assistant chat floating button fab drawer guidance guardrail',
   },
   {
     icon: SunMoon,
     step: '04',
-    title: 'Switching Light & Dark themes',
+    title: 'Switching Light & Midnight Lime themes',
     summary:
-      'Use the Sun/Moon toggle in the top navigation bar to switch between Alabaster Light and Obsidian Slate Dark. Your choice is saved in localStorage and applied before page paint.',
-    keywords: 'theme dark light mode toggle sun moon appearance colors',
+      'Use the Sun/Moon toggle in the top navigation bar to switch between Light and Midnight Lime Dark themes. Your choice is saved in localStorage and applied before page paint.',
+    keywords: 'theme dark light mode toggle sun moon appearance colors midnight lime',
   },
 ];
 
 const FAQ_ITEMS = [
   {
     q: 'Are Noryva tax figures official government filings?',
-    a: 'No. Every calculation and exported PDF/Excel sheet is an illustrative estimate based on simplified rule metadata. Always verify final obligations with your national tax authority or a licensed professional.',
+    a: 'No. Every calculation and exported PDF/Excel sheet is an illustrative estimate based on simplified rule metadata. Every live formula displays its legal source and date last checked. Always verify final obligations with your national tax authority or a licensed professional.',
+  },
+  {
+    q: 'What is the difference between Individual and Business mode?',
+    a: 'Individual mode highlights personal income tax, rent relief (Nigeria), and personal filing dates. Business mode highlights Companies Income Tax (CIT), the 4% Development Levy small-company test, VAT, and business filing dates. You can switch anytime without losing records.',
+  },
+  {
+    q: 'Why are WHT, PAYE, CGT, and Petroleum taxes marked "Coming soon"?',
+    a: 'Noryva never publishes unverified tax calculators. Nigeria Phase 1 (PIT with Rent Relief, CIT with Development Levy, and VAT) is live against the Nigeria Tax Act 2025. Phase 2 (WHT, PAYE, CGT) shows verified reference notes while calculators await practitioner review, and Phase 3 (Petroleum / Hydrocarbon Tax) stays specialist-only.',
+  },
+  {
+    q: 'Is "Ask a Tax Expert" live yet?',
+    a: 'Ask a Tax Expert is currently labeled "Coming soon" while we verify licensed professional partners. You can preview the selective record-sharing checklist and join the optional early-access list—no records are shared today.',
   },
   {
     q: 'How do the 3 free tries work?',
-    a: 'Every new account begins with 3 free tries (60 points total, tracked on the server so refreshing or switching devices does not reset them). One completed tax calculation uses 1 try (20 points). Viewing pages, saving records, and failed calculations never use points. When 1 try remains you will see a warning. After all 3 tries are used, you can still log in and view your saved records, and choosing a plan unlocks new calculations, AI questions, and exports.',
+    a: 'Every new account begins with 3 free tries (60 points total, tracked on the server so refreshing or switching devices does not reset them). One completed primary tax calculation uses 1 try (20 points). Viewing pages, guided setup, worked examples, the questionnaire, uploading receipts, saving records, and failed calculations never use points.',
   },
   {
     q: 'How are User Login and Admin Login separated?',
@@ -69,8 +81,8 @@ const FAQ_ITEMS = [
     a: 'Yes. Select USD, EUR, GBP, NGN, CAD, KES, ZAR, or AUD inside the Tax Analysis Grid or workspace overview. Figures use locale-aware ISO formatting with tabular numerals so columns never shift.',
   },
   {
-    q: 'Why does the AI drawer load only when clicked?',
-    a: 'To keep initial page loads fast and responsive, the AI Assistant drawer and the Tax Analysis spreadsheet module are code-split and loaded lazily when needed.',
+    q: 'Why do some tools load only when opened?',
+    a: 'To keep phone and desktop page loads fast and responsive, heavier modules such as the AI Assistant drawer, Tax Analysis spreadsheet, Receipt Vault, and questionnaire are code-split and loaded lazily when needed.',
   },
 ];
 

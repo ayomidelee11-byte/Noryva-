@@ -34,15 +34,19 @@ import { CountUpNumber } from '@/src/components/motion/MotionPrimitives';
 import { CURRENCY_LIST, convertCurrency, formatCurrency, formatDateShort } from '@/src/lib/currency';
 import { mapCountryToProfileCode } from '@/src/lib/taxProfiles';
 import type {
+  CalendarItem,
   CurrencyCode,
   ExpenseTransaction,
   IncomeTransaction,
   UserProfile,
 } from '@/src/types';
 import type { TaxCalculationResult } from '@/src/lib/taxEngine';
+import type { AccountMode } from '@/src/lib/countryTaxModules';
 
 interface OverviewViewProps {
   profile: UserProfile;
+  accountMode: AccountMode;
+  calendarItems: CalendarItem[];
   reportingCurrency: CurrencyCode;
   onChangeCurrency: (currency: CurrencyCode) => void;
   income: IncomeTransaction[];
@@ -53,7 +57,8 @@ interface OverviewViewProps {
   onExportCsv: () => void;
   onExportPdf: () => void;
   onExportPng: () => void;
-  onNavigate: (tab: 'income' | 'expenses' | 'tax' | 'reports') => void;
+  onNavigate: (tab: 'income' | 'expenses' | 'tax' | 'reports' | 'receipts' | 'expert') => void;
+  onOpenGuidedSetup: () => void;
   onLoadSampleData: () => Promise<void>;
   onOpenAi: () => void;
 }
@@ -76,6 +81,8 @@ function miniSparkPath(points: number[]): string {
 
 export function OverviewView({
   profile,
+  accountMode,
+  calendarItems,
   reportingCurrency,
   onChangeCurrency,
   income,
@@ -87,6 +94,7 @@ export function OverviewView({
   onExportPdf,
   onExportPng,
   onNavigate,
+  onOpenGuidedSetup,
   onLoadSampleData,
   onOpenAi,
 }: OverviewViewProps) {
@@ -97,6 +105,20 @@ export function OverviewView({
 
   const monthCount = 6;
   const firstName = (profile.displayName || 'there').trim().split(/\s+/)[0] || 'there';
+
+  const upcomingReminder = useMemo(() => {
+    const open = calendarItems
+      .filter((c) => !c.completed)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    if (open.length === 0) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const next = open[0];
+    const diffDays = Math.round(
+      (new Date(`${next.dueDate.slice(0, 10)}T00:00:00`).getTime() - today.getTime()) / 86_400_000
+    );
+    return { item: next, diffDays, openCount: open.length };
+  }, [calendarItems]);
 
   const totalIncome = useMemo(
     () => income.reduce((sum, i) => sum + convertCurrency(i.amount, i.currency, reportingCurrency), 0),
@@ -442,11 +464,19 @@ export function OverviewView({
             Welcome back, {firstName}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-            {taxEstimate.countryName} · Tax Year {taxEstimate.taxYear} · Rule {taxEstimate.ruleVersion}
+            {accountMode === 'business' ? 'Business' : 'Individual'} · {taxEstimate.countryName} · Tax Year {taxEstimate.taxYear} · Rule {taxEstimate.ruleVersion}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2" data-export-ignore="true">
+          <button
+            type="button"
+            onClick={onOpenGuidedSetup}
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 text-xs font-semibold rounded-full bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Guided setup
+          </button>
+
           <div className="relative">
             <button
               type="button"
@@ -528,6 +558,78 @@ export function OverviewView({
           </div>
         </div>
       </div>
+
+      {/* Upcoming Deadline Reminder Strip & Quick Shortcuts */}
+      {upcomingReminder && (
+        <div
+          data-export-ignore="true"
+          className={`rounded-3xl p-4 sm:px-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border ${
+            upcomingReminder.diffDays < 0
+              ? 'bg-[var(--accent-danger-soft)] border-transparent text-[var(--accent-danger)]'
+              : upcomingReminder.diffDays <= 14
+                ? 'bg-[#CCFF33] border-transparent text-[#111418]'
+                : 'bg-[var(--bg-panel)] border-[var(--border-hairline)] text-[var(--text-primary)] shadow-[var(--shadow-soft)]'
+          }`}
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-bold">
+              {upcomingReminder.diffDays < 0
+                ? `Overdue by ${Math.abs(upcomingReminder.diffDays)} ${Math.abs(upcomingReminder.diffDays) === 1 ? 'day' : 'days'}`
+                : upcomingReminder.diffDays === 0
+                  ? 'Due today'
+                  : `Next deadline in ${upcomingReminder.diffDays} ${upcomingReminder.diffDays === 1 ? 'day' : 'days'}`}
+              {' · '}
+              {formatDateShort(upcomingReminder.item.dueDate)}
+            </p>
+            <p
+              className={`text-xs mt-0.5 truncate ${
+                upcomingReminder.diffDays < 0
+                  ? 'text-[var(--accent-danger)]'
+                  : upcomingReminder.diffDays <= 14
+                    ? 'text-[#111418]/85'
+                    : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              {upcomingReminder.item.title} ({upcomingReminder.openCount} open {upcomingReminder.openCount === 1 ? 'reminder' : 'reminders'})
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('reports')}
+              className={`min-h-[36px] px-3.5 text-xs font-bold rounded-full cursor-pointer ${
+                upcomingReminder.diffDays <= 14 && upcomingReminder.diffDays >= 0
+                  ? 'bg-[#111418] text-white'
+                  : 'bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418]'
+              }`}
+            >
+              Open calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('tax')}
+              className={`min-h-[36px] px-3.5 text-xs font-semibold rounded-full cursor-pointer ${
+                upcomingReminder.diffDays <= 14 && upcomingReminder.diffDays >= 0
+                  ? 'bg-[#111418]/10 text-[#111418]'
+                  : 'bg-[var(--bg-panel-subtle)] text-[var(--text-primary)]'
+              }`}
+            >
+              What do I owe?
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('receipts')}
+              className={`min-h-[36px] px-3.5 text-xs font-semibold rounded-full cursor-pointer ${
+                upcomingReminder.diffDays <= 14 && upcomingReminder.diffDays >= 0
+                  ? 'bg-[#111418]/10 text-[#111418]'
+                  : 'bg-[var(--bg-panel-subtle)] text-[var(--text-primary)]'
+              }`}
+            >
+              Receipt Vault
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Empty State Onboarding Banner */}
       {!hasData && (

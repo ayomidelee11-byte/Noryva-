@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   CalendarCheck,
+  CalendarPlus,
   CheckSquare,
+  Download,
   FileBarChart2,
   FileImage,
   FileSpreadsheet,
   FileText,
+  FolderArchive,
   Headphones,
   Loader2,
   Plus,
@@ -15,6 +18,11 @@ import {
 } from 'lucide-react';
 import { formatDateShort, formatDateTime } from '@/src/lib/currency';
 import { TAX_RULES } from '@/src/lib/taxEngine';
+import {
+  downloadIcsFile,
+  getStatutoryDeadlinesForCountry,
+  type AccountMode,
+} from '@/src/lib/countryTaxModules';
 import {
   FIELD_LIMITS,
   type CalendarItem,
@@ -34,15 +42,20 @@ export interface PriorityTicketItem {
 
 interface ReportsCalendarViewProps {
   countryCode: CountryCode;
+  accountMode: AccountMode;
+  receiptCount: number;
   calendarItems: CalendarItem[];
   exportEvents: ExportEvent[];
-  exportBusy: 'CSV' | 'PDF' | 'PNG' | 'QUARTERLY' | 'ANNUAL' | null;
+  exportBusy: 'CSV' | 'PDF' | 'PNG' | 'QUARTERLY' | 'ANNUAL' | 'PACK' | null;
   supportTickets: PriorityTicketItem[];
   onExportCsv: () => void;
   onExportPdf: () => void;
   onExportPng: () => void;
   onExportQuarterlyReport: (year: number, quarter: 1 | 2 | 3 | 4) => Promise<void>;
   onExportAnnualReport: (year: number) => Promise<void>;
+  onExportTaxReadyPack: (year: number) => Promise<void>;
+  onExportReceiptIndexCsv: () => void;
+  onSeedStatutoryDeadlines: () => Promise<void>;
   onSubmitSupportTicket: (payload: {
     subject: string;
     category: 'Tax Calculation' | 'Reports & Exports' | 'Billing & Plan' | 'Account & Security' | 'General';
@@ -53,8 +66,17 @@ interface ReportsCalendarViewProps {
   onDeleteCalendarItem: (id: string) => Promise<void>;
 }
 
+function getDaysUntil(dueDate: string): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const due = new Date(`${dueDate.slice(0, 10)}T00:00:00`);
+  return Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}
+
 export function ReportsCalendarView({
   countryCode,
+  accountMode,
+  receiptCount,
   calendarItems,
   exportEvents,
   exportBusy,
@@ -64,6 +86,9 @@ export function ReportsCalendarView({
   onExportPng,
   onExportQuarterlyReport,
   onExportAnnualReport,
+  onExportTaxReadyPack,
+  onExportReceiptIndexCsv,
+  onSeedStatutoryDeadlines,
   onSubmitSupportTicket,
   onAddCalendarItem,
   onToggleCalendarItem,
@@ -77,12 +102,15 @@ export function ReportsCalendarView({
   const [category, setCategory] = useState('Estimated Tax');
   const [notes, setNotes] = useState('');
   const [adding, setAdding] = useState(false);
+  const [seedingDates, setSeedingDates] = useState(false);
+  const [calFilter, setCalFilter] = useState<'all' | 'overdue' | 'soon' | 'completed'>('all');
 
   const [qYear, setQYear] = useState(currentYear);
   const [quarter, setQuarter] = useState<1 | 2 | 3 | 4>(
     (Math.floor(new Date().getMonth() / 3) + 1) as 1 | 2 | 3 | 4
   );
   const [annualYear, setAnnualYear] = useState(currentYear);
+  const [packYear, setPackYear] = useState(currentYear);
 
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketCategory, setTicketCategory] = useState<
@@ -93,6 +121,19 @@ export function ReportsCalendarView({
   const [ticketError, setTicketError] = useState<string | null>(null);
 
   const rule = TAX_RULES[countryCode] || TAX_RULES.NG;
+  const statutoryPreviewCount = getStatutoryDeadlinesForCountry(countryCode, accountMode).length;
+
+  const filteredCalendar = useMemo(() => {
+    return calendarItems.filter((item) => {
+      if (calFilter === 'completed') return item.completed;
+      if (calFilter === 'overdue') return !item.completed && getDaysUntil(item.dueDate) < 0;
+      if (calFilter === 'soon') {
+        const d = getDaysUntil(item.dueDate);
+        return !item.completed && d >= 0 && d <= 30;
+      }
+      return true;
+    });
+  }, [calendarItems, calFilter]);
 
   const handleTicketSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,6 +189,49 @@ export function ReportsCalendarView({
         <p className="text-sm text-[var(--text-secondary)] mt-0.5">
           Generate downloadable financial packs and track filing compliance milestones for {rule.countryName}.
         </p>
+      </div>
+
+      {/* Tax-Ready Report Pack (Combines ledger, formulas, legal source, last checked & Receipt index) */}
+      <div className="noryva-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
+          <p className="text-xs font-semibold text-[var(--text-secondary)]">
+            Tax-Ready Report Pack · {accountMode === 'business' ? 'Business' : 'Individual'} · {receiptCount} receipts indexed
+          </p>
+          <h2 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+            Download complete Tax-Ready Pack
+          </h2>
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+            Combines your income &amp; expense totals, deductible pool, estimated tax, formula, legal source, date last checked, and Receipt Vault index in one PDF ready to share with your accountant.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            aria-label="Tax-ready report year"
+            value={packYear}
+            onChange={(e) => setPackYear(Number(e.target.value))}
+            className="h-10 px-3 text-xs font-semibold bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-full tabular-nums"
+          >
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={exportBusy !== null}
+            onClick={() => onExportTaxReadyPack(packYear)}
+            className="inline-flex items-center gap-1.5 px-5 min-h-[40px] text-xs font-bold rounded-full bg-[#CCFF33] text-[#111418] hover:brightness-95 cursor-pointer disabled:opacity-50"
+          >
+            {exportBusy === 'PACK' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderArchive className="w-4 h-4" />}
+            Download Tax-Ready PDF
+          </button>
+          <button
+            type="button"
+            onClick={onExportReceiptIndexCsv}
+            className="inline-flex items-center gap-1.5 px-4 min-h-[40px] text-xs font-semibold rounded-full bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] hover:opacity-85 cursor-pointer"
+          >
+            Receipt CSV
+          </button>
+        </div>
       </div>
 
       {/* Export Actions Grid */}
@@ -305,10 +389,62 @@ export function ReportsCalendarView({
       {/* Compliance Calendar + Recent Exports */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 min-w-0 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
-              <CalendarCheck className="w-5 h-5 text-[var(--accent-cobalt)]" />
+              <CalendarCheck className="w-5 h-5 text-[var(--text-primary)]" />
               <h2 className="font-display text-base font-bold text-[var(--text-primary)]">Compliance Reminder Calendar</h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={seedingDates}
+                onClick={async () => {
+                  setSeedingDates(true);
+                  try {
+                    await onSeedStatutoryDeadlines();
+                  } finally {
+                    setSeedingDates(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[11px] font-semibold rounded-full bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] hover:opacity-85 cursor-pointer disabled:opacity-60"
+              >
+                <CalendarPlus className="w-3.5 h-3.5" />
+                Load {countryCode} dates ({statutoryPreviewCount})
+              </button>
+              {calendarItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => downloadIcsFile(calendarItems, `noryva-${countryCode.toLowerCase()}-deadlines.ics`)}
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[34px] text-[11px] font-bold rounded-full bg-[#CCFF33] text-[#111418] hover:brightness-95 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export .ics
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all' as const, label: 'All' },
+                { id: 'overdue' as const, label: 'Overdue' },
+                { id: 'soon' as const, label: 'Next 30 days' },
+                { id: 'completed' as const, label: 'Completed' },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setCalFilter(f.id)}
+                  className={`px-3 min-h-[32px] rounded-full text-[11px] font-semibold cursor-pointer ${
+                    calFilter === f.id
+                      ? 'bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418]'
+                      : 'bg-[var(--bg-panel-subtle)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
             <span className="text-xs text-[var(--text-secondary)] tabular-nums">
               {calendarItems.filter((c) => c.completed).length} / {calendarItems.length} completed
@@ -340,56 +476,86 @@ export function ReportsCalendarView({
               <option>Estimated Tax</option>
               <option>Annual Return</option>
               <option>VAT / Indirect</option>
+              <option>Withholding Tax</option>
+              <option>PAYE / Payroll</option>
               <option>Corporate Tax</option>
               <option>Bookkeeping</option>
             </select>
             <button
               type="submit"
               disabled={adding}
-              className="sm:col-span-2 h-10 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#0F172A] bg-[#EAB308] hover:bg-[#CA8A04] rounded-lg cursor-pointer disabled:opacity-60"
+              className="sm:col-span-2 h-10 inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#111418] bg-[#CCFF33] hover:brightness-95 rounded-full cursor-pointer disabled:opacity-60"
             >
               {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
               Add
             </button>
           </form>
 
-          {calendarItems.length === 0 ? (
+          {filteredCalendar.length === 0 ? (
             <p className="text-sm text-[var(--text-secondary)] py-6 text-center">
-              No reminders added yet. Add a filing deadline above to stay on track.
+              {calendarItems.length === 0
+                ? `No reminders added yet. Click "Load ${countryCode} dates" or add a custom deadline above.`
+                : 'No reminders match the selected filter.'}
             </p>
           ) : (
             <ul className="divide-y divide-[var(--border-hairline)]">
-              {calendarItems.map((item) => (
-                <li key={item.id} className="py-3 flex items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => onToggleCalendarItem(item.id, !item.completed)}
-                    className="flex items-start gap-3 text-left flex-1 cursor-pointer"
-                  >
-                    {item.completed ? (
-                      <CheckSquare className="w-5 h-5 text-[#10B981] shrink-0 mt-0.5" />
-                    ) : (
-                      <Square className="w-5 h-5 text-[var(--text-secondary)] shrink-0 mt-0.5" />
-                    )}
-                    <div>
-                      <p className={`text-sm font-medium ${item.completed ? 'text-[var(--text-secondary)] line-through' : 'text-[var(--text-primary)]'}`}>
-                        {item.title}
-                      </p>
-                      <p className="text-xs text-[var(--text-secondary)] mt-0.5 tabular-nums">
-                        Due {formatDateShort(item.dueDate)} · {item.category} · {item.countryCode}
-                      </p>
+              {filteredCalendar.map((item) => {
+                const days = getDaysUntil(item.dueDate);
+                const statusLabel = item.completed
+                  ? 'Completed'
+                  : days < 0
+                    ? `Overdue (${Math.abs(days)}d)`
+                    : days === 0
+                      ? 'Due today'
+                      : days <= 14
+                        ? `Due in ${days}d`
+                        : `In ${days}d`;
+                return (
+                  <li key={item.id} className="py-3 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onToggleCalendarItem(item.id, !item.completed)}
+                      className="flex items-start gap-3 text-left flex-1 min-w-0 cursor-pointer"
+                    >
+                      {item.completed ? (
+                        <CheckSquare className="w-5 h-5 text-[#10B981] shrink-0 mt-0.5" />
+                      ) : (
+                        <Square className="w-5 h-5 text-[var(--text-secondary)] shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0">
+                        <p className={`text-sm font-medium ${item.completed ? 'text-[var(--text-secondary)] line-through' : 'text-[var(--text-primary)]'}`}>
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5 tabular-nums">
+                          Due {formatDateShort(item.dueDate)} · {item.category} · {item.countryCode} ·{' '}
+                          <span className={!item.completed && days < 0 ? 'text-[var(--accent-danger)] font-bold' : !item.completed && days <= 14 ? 'text-[var(--text-primary)] font-bold' : ''}>
+                            {statusLabel}
+                          </span>
+                        </p>
+                      </div>
+                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => downloadIcsFile([item], `noryva-${item.dueDate}.ics`)}
+                        className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] rounded-full cursor-pointer"
+                        aria-label={`Download .ics reminder for ${item.title}`}
+                        title="Add to calendar (.ics)"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCalendarItem(item.id)}
+                        className="p-2 text-[var(--text-secondary)] hover:text-[var(--accent-danger)] hover:bg-[var(--bg-panel-subtle)] rounded-full cursor-pointer"
+                        aria-label={`Remove ${item.title}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteCalendarItem(item.id)}
-                    className="p-1.5 text-[var(--text-secondary)] hover:text-[#EF4444] hover:bg-[#EF4444]/10 rounded-lg cursor-pointer"
-                    aria-label={`Remove ${item.title}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
