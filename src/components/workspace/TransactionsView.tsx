@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Info,
   Loader2,
@@ -14,6 +14,7 @@ import {
   formatCurrency,
   formatDateShort,
 } from '@/src/lib/currency';
+import { clearUserDraft, loadUserDraft, saveUserDraft } from '@/src/lib/sessionState';
 import {
   EXPENSE_CATEGORIES,
   FIELD_LIMITS,
@@ -27,6 +28,7 @@ import {
 } from '@/src/types';
 
 interface IncomeProps {
+  userId: string;
   mode: 'income';
   reportingCurrency: CurrencyCode;
   items: IncomeTransaction[];
@@ -36,12 +38,26 @@ interface IncomeProps {
 }
 
 interface ExpenseProps {
+  userId: string;
   mode: 'expenses';
   reportingCurrency: CurrencyCode;
   items: ExpenseTransaction[];
   onAdd: (data: Omit<ExpenseTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   onUpdate: (id: string, data: Partial<Omit<ExpenseTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+}
+
+interface TransactionDraft {
+  amount: string;
+  currency: CurrencyCode;
+  date: string;
+  counterparty: string;
+  category: string;
+  paymentMethod: string;
+  status: TransactionStatus;
+  deductibility: DeductibilityStatus;
+  receiptNote: string;
+  notes: string;
 }
 
 type TransactionsViewProps = IncomeProps | ExpenseProps;
@@ -73,6 +89,51 @@ export function TransactionsView(props: TransactionsViewProps) {
   const [deductibility, setDeductibility] = useState<DeductibilityStatus>('unreviewed');
   const [receiptNote, setReceiptNote] = useState('');
   const [notes, setNotes] = useState('');
+  const [hasDraft, setHasDraft] = useState(false);
+
+  const draftKey = `tx-${props.mode}`;
+
+  useEffect(() => {
+    setHasDraft(Boolean(loadUserDraft<TransactionDraft>(props.userId, draftKey)));
+  }, [props.userId, draftKey]);
+
+  useEffect(() => {
+    if (!modalOpen || editingId) return;
+    const isEmpty = !amount && !counterparty.trim() && !receiptNote.trim() && !notes.trim();
+    if (isEmpty) {
+      clearUserDraft(props.userId, draftKey);
+      setHasDraft(false);
+      return;
+    }
+    saveUserDraft<TransactionDraft>(props.userId, draftKey, {
+      amount,
+      currency,
+      date,
+      counterparty,
+      category,
+      paymentMethod,
+      status,
+      deductibility,
+      receiptNote,
+      notes,
+    });
+    setHasDraft(true);
+  }, [
+    modalOpen,
+    editingId,
+    props.userId,
+    draftKey,
+    amount,
+    currency,
+    date,
+    counterparty,
+    category,
+    paymentMethod,
+    status,
+    deductibility,
+    receiptNote,
+    notes,
+  ]);
 
   const currentMonthKey = new Date().toISOString().slice(0, 7);
 
@@ -106,6 +167,38 @@ export function TransactionsView(props: TransactionsViewProps) {
 
   const openAddModal = () => {
     setEditingId(null);
+    const saved = loadUserDraft<TransactionDraft>(props.userId, draftKey);
+    if (saved) {
+      setAmount(saved.amount || '');
+      setCurrency(saved.currency || props.reportingCurrency);
+      setDate(saved.date || new Date().toISOString().slice(0, 10));
+      setCounterparty(saved.counterparty || '');
+      setCategory(saved.category || categories[0]);
+      setPaymentMethod(saved.paymentMethod || PAYMENT_METHODS[0]);
+      setStatus(saved.status || 'verified');
+      setDeductibility(saved.deductibility || 'unreviewed');
+      setReceiptNote(saved.receiptNote || '');
+      setNotes(saved.notes || '');
+      setHasDraft(true);
+    } else {
+      setAmount('');
+      setCurrency(props.reportingCurrency);
+      setDate(new Date().toISOString().slice(0, 10));
+      setCounterparty('');
+      setCategory(categories[0]);
+      setPaymentMethod(PAYMENT_METHODS[0]);
+      setStatus('verified');
+      setDeductibility('unreviewed');
+      setReceiptNote('');
+      setNotes('');
+    }
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const discardAddDraft = () => {
+    clearUserDraft(props.userId, draftKey);
+    setHasDraft(false);
     setAmount('');
     setCurrency(props.reportingCurrency);
     setDate(new Date().toISOString().slice(0, 10));
@@ -117,7 +210,6 @@ export function TransactionsView(props: TransactionsViewProps) {
     setReceiptNote('');
     setNotes('');
     setFormError(null);
-    setModalOpen(true);
   };
 
   const openEditModal = (item: IncomeTransaction | ExpenseTransaction) => {
@@ -190,6 +282,10 @@ export function TransactionsView(props: TransactionsViewProps) {
           await props.onAdd(payload);
         }
       }
+      if (!editingId) {
+        clearUserDraft(props.userId, draftKey);
+        setHasDraft(false);
+      }
       setModalOpen(false);
     } catch {
       setFormError('Could not save this transaction. Please try again.');
@@ -230,6 +326,7 @@ export function TransactionsView(props: TransactionsViewProps) {
         >
           <Plus className="w-4 h-4" />
           {isIncome ? 'Add Income' : 'Add Expense'}
+          {hasDraft && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#111418]/15">Draft</span>}
         </button>
       </div>
 
@@ -448,6 +545,18 @@ export function TransactionsView(props: TransactionsViewProps) {
             </div>
 
             <form onSubmit={handleSave} className="p-6 space-y-4">
+              {!editingId && hasDraft && (
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[var(--bg-panel-subtle)] text-xs text-[var(--text-secondary)]">
+                  <span>Unfinished draft saved for your account</span>
+                  <button
+                    type="button"
+                    onClick={discardAddDraft}
+                    className="font-bold text-[var(--accent-danger)] hover:underline cursor-pointer shrink-0"
+                  >
+                    Discard
+                  </button>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="sm:col-span-2 block">
                   <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Amount</span>

@@ -3,6 +3,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CalendarClock,
+  ChevronDown,
   Coins,
   FolderArchive,
   Globe2,
@@ -14,11 +15,14 @@ import {
   MessageSquareHeart,
   MessageSquareText,
   PlayCircle,
+  Settings,
+  SlidersHorizontal,
   UserCheck,
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/src/components/BrandMark';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
+import { UserAvatar } from '@/src/components/workspace/UserAvatar';
 import { OverviewView } from '@/src/components/workspace/OverviewView';
 import { TransactionsView } from '@/src/components/workspace/TransactionsView';
 import { TaxCentreView } from '@/src/components/workspace/TaxCentreView';
@@ -103,14 +107,17 @@ const LazyDemoWalkthroughModal = lazy(() => import('@/src/components/demo/DemoWa
 const LazyReceiptVaultView = lazy(() => import('@/src/components/workspace/ReceiptVaultView'));
 const LazyAskTaxExpertView = lazy(() => import('@/src/components/workspace/AskTaxExpertView'));
 const LazyGuidedSetupModal = lazy(() => import('@/src/components/workspace/GuidedSetupModal'));
+const LazyProfileSettingsView = lazy(() => import('@/src/components/workspace/ProfileSettingsView'));
 
-type WorkspaceTab = 'overview' | 'income' | 'expenses' | 'tax' | 'receipts' | 'reports' | 'expert';
+export type WorkspaceTab = 'overview' | 'income' | 'expenses' | 'tax' | 'receipts' | 'reports' | 'expert' | 'profile';
 
 interface WorkspaceShellProps {
   profile: UserProfile;
   wallet: CreditWallet;
   subscription: SubscriptionRecord | null;
   pendingPlan: PlanCadence | null;
+  initialTab?: WorkspaceTab;
+  onTabChange?: (tab: WorkspaceTab) => void;
   onClearPendingPlan: () => void;
   onProfileChange: (next: UserProfile) => void;
   onWalletChange: (next: CreditWallet) => void;
@@ -121,13 +128,13 @@ interface WorkspaceShellProps {
   onGoFeedback: () => void;
 }
 
-const AVATAR_FALLBACK = '/src/assets/images/avatar_profile_maya.webp';
-
 export function WorkspaceShell({
   profile,
   wallet,
   subscription,
   pendingPlan,
+  initialTab = 'overview',
+  onTabChange,
   onClearPendingPlan,
   onProfileChange,
   onWalletChange,
@@ -137,8 +144,9 @@ export function WorkspaceShell({
   onGoHelp,
   onGoFeedback,
 }: WorkspaceShellProps) {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
+  const [activeTab, setActiveTabState] = useState<WorkspaceTab>(initialTab);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -150,7 +158,26 @@ export function WorkspaceShell({
   const [subModalOpen, setSubModalOpen] = useState(Boolean(pendingPlan));
   const [upgradeTargetPlan, setUpgradeTargetPlan] = useState<PlanCadence | null>(pendingPlan);
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePromptState | null>(null);
-  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  const setActiveTab = (next: WorkspaceTab) => {
+    setActiveTabState(next);
+    onTabChange?.(next);
+  };
+
+  useEffect(() => {
+    if (initialTab && initialTab !== activeTab) {
+      setActiveTabState(initialTab);
+    }
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [profileMenuOpen]);
 
   const [income, setIncome] = useState<IncomeTransaction[]>([]);
   const [expenses, setExpenses] = useState<ExpenseTransaction[]>([]);
@@ -919,7 +946,7 @@ export function WorkspaceShell({
   };
 
   const handleUpdateProfile = async (
-    patch: Partial<Pick<UserProfile, 'countryCode' | 'defaultCurrency' | 'filingStatus'>>
+    patch: Partial<Pick<UserProfile, 'displayName' | 'countryCode' | 'defaultCurrency' | 'userType' | 'filingStatus'>>
   ) => {
     if (patch.countryCode && patch.countryCode !== profile.countryCode && patch.countryCode !== 'NG') {
       const allowed = await checkServerEntitlement(`country:${patch.countryCode}`, patch.countryCode);
@@ -1097,12 +1124,105 @@ export function WorkspaceShell({
     { id: 'receipts', label: 'Receipt Vault', icon: FolderArchive },
     { id: 'reports', label: 'Reports & Calendar', icon: CalendarClock },
     { id: 'expert', label: 'Ask a Tax Expert', icon: UserCheck, badge: 'Soon' },
+    { id: 'profile', label: 'Profile & Settings', icon: Settings },
   ];
+
+  const ProfileDropdownMenu = profileMenuOpen ? (
+    <>
+      <div
+        className="fixed inset-0 z-40"
+        onClick={() => setProfileMenuOpen(false)}
+        aria-hidden="true"
+      />
+      <div
+        role="menu"
+        className="absolute right-0 top-full mt-2 w-60 rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-hover)] p-1.5 z-50"
+      >
+        <div className="px-3 py-2.5 border-b border-[var(--border-hairline)] mb-1 flex items-center gap-2.5">
+          <UserAvatar
+            displayName={profile.displayName}
+            email={profile.email}
+            photoURL={profile.photoURL}
+            size="sm"
+          />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+              {profile.displayName}
+            </p>
+            <p className="text-[11px] text-[var(--text-secondary)] truncate">
+              {profile.email}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setProfileMenuOpen(false);
+            setActiveTab('profile');
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer"
+        >
+          <Settings className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          Profile &amp; Settings
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setProfileMenuOpen(false);
+            setGuidedSetupOpen(true);
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          Guided Setup
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setProfileMenuOpen(false);
+            setDemoOpen(true);
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer"
+        >
+          <PlayCircle className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          Watch Demo
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setProfileMenuOpen(false);
+            onGoHome();
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] cursor-pointer"
+        >
+          <Home className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          Return to homepage
+        </button>
+        <div className="my-1 border-t border-[var(--border-hairline)]" />
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setProfileMenuOpen(false);
+            onSignOut();
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold rounded-xl text-[var(--accent-danger)] hover:bg-[var(--accent-danger-soft)] cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          Log out
+        </button>
+      </div>
+    </>
+  ) : null;
 
   const SidebarContent = (
     <div className="flex flex-col h-full bg-[var(--bg-sidebar)] text-[var(--text-primary)] lg:rounded-3xl lg:border lg:border-[var(--border-hairline)] lg:shadow-[var(--shadow-soft)] overflow-hidden">
       <div className="px-5 h-16 flex items-center justify-between border-b border-[var(--border-hairline)] shrink-0">
-        <button type="button" onClick={onGoHome} className="cursor-pointer">
+        <button type="button" onClick={onGoHome} className="cursor-pointer" aria-label="Return to homepage">
           <BrandMark />
         </button>
         <button
@@ -1115,7 +1235,7 @@ export function WorkspaceShell({
         </button>
       </div>
 
-      <nav className="flex-1 px-3 py-5 space-y-1.5">
+      <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-1">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -1195,27 +1315,55 @@ export function WorkspaceShell({
         </button>
       </div>
 
-      {/* Footer Profile & Links */}
-      <div className="px-4 py-4 border-t border-[var(--border-hairline)] space-y-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <img
-            src={!avatarFailed && profile.photoURL ? profile.photoURL : AVATAR_FALLBACK}
-            alt={profile.displayName}
-            referrerPolicy="no-referrer"
-            onError={() => setAvatarFailed(true)}
-            className="w-9 h-9 rounded-full object-cover border border-[var(--border-hairline)] shrink-0"
+      {/* Pinned Footer Profile & Actions (always visible while scrolling) */}
+      <div className="px-3.5 py-3.5 border-t border-[var(--border-hairline)] space-y-2.5 shrink-0 bg-[var(--bg-sidebar)]">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('profile');
+            setMobileNavOpen(false);
+          }}
+          className="w-full flex items-center gap-2.5 p-2 rounded-2xl hover:bg-[var(--bg-panel-subtle)] transition-colors text-left cursor-pointer"
+        >
+          <UserAvatar
+            displayName={profile.displayName}
+            email={profile.email}
+            photoURL={profile.photoURL}
+            size="md"
           />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-[var(--text-primary)] truncate">{profile.displayName}</p>
-            <p className="text-[11px] text-[var(--text-secondary)] truncate">{profile.email}</p>
+            <p className="text-[11px] text-[var(--text-secondary)] truncate">Profile &amp; Settings</p>
           </div>
+          <Settings className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />
+        </button>
+
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNavOpen(false);
+              onGoHome();
+            }}
+            className="w-full flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] transition-colors cursor-pointer"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            Return to homepage
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNavOpen(false);
+              onSignOut();
+            }}
+            className="w-full flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold text-[var(--accent-danger)] hover:bg-[var(--accent-danger-soft)] transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            Log out
+          </button>
         </div>
 
-        <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-secondary)] pt-1">
-          <button type="button" onClick={onGoHome} className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer">
-            <Home className="w-3.5 h-3.5" />
-            Site
-          </button>
+        <div className="flex items-center justify-between px-3 text-[11px] font-semibold text-[var(--text-secondary)] pt-0.5">
           <button
             type="button"
             onClick={() => {
@@ -1228,13 +1376,16 @@ export function WorkspaceShell({
             <PlayCircle className="w-3.5 h-3.5" />
             Demo
           </button>
-          <button type="button" onClick={onGoHelp} className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNavOpen(false);
+              onGoHelp();
+            }}
+            className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer"
+          >
             <HelpCircle className="w-3.5 h-3.5" />
             Help
-          </button>
-          <button type="button" onClick={onSignOut} className="inline-flex items-center gap-1 hover:text-[var(--accent-danger)] cursor-pointer">
-            <LogOut className="w-3.5 h-3.5" />
-            Out
           </button>
         </div>
       </div>
@@ -1258,8 +1409,11 @@ export function WorkspaceShell({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 w-full max-w-full overflow-x-clip flex flex-col">
-        {/* Desktop Utility Bar with Free Tries Balance, Demo Video Icon & Theme Toggle */}
-        <div className="hidden lg:flex items-center justify-between gap-3 px-8 pt-5" data-export-ignore="true">
+        {/* Desktop Sticky Utility Bar with Free Tries Balance, Theme Toggle & Profile Menu */}
+        <div
+          className="hidden lg:flex items-center justify-between gap-3 px-8 py-3.5 sticky top-0 z-30 bg-[var(--bg-canvas)]/95 backdrop-blur-sm border-b border-transparent"
+          data-export-ignore="true"
+        >
           <div>
             {isSubscribed && subscription ? (
               <button
@@ -1306,11 +1460,33 @@ export function WorkspaceShell({
               Help &amp; Guides
             </button>
             <ThemeToggle />
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                aria-label="Open profile menu"
+                className="inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-panel)] hover:bg-[var(--bg-panel-subtle)] transition-colors cursor-pointer shadow-[var(--shadow-soft)]"
+              >
+                <UserAvatar
+                  displayName={profile.displayName}
+                  email={profile.email}
+                  photoURL={profile.photoURL}
+                  size="sm"
+                />
+                <span className="max-w-[120px] truncate text-xs font-bold text-[var(--text-primary)]">
+                  {profile.displayName.split(/\s+/)[0] || profile.displayName}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />
+              </button>
+              {ProfileDropdownMenu}
+            </div>
           </div>
         </div>
 
-        {/* Mobile Header */}
-        <header className="lg:hidden bg-[var(--bg-panel)] border-b border-[var(--border-hairline)] text-[var(--text-primary)] h-14 px-3 sm:px-4 flex items-center justify-between gap-2 sticky top-0 z-30 w-full max-w-full overflow-hidden" data-export-ignore="true">
+        {/* Sticky Mobile Header with Profile Menu */}
+        <header className="lg:hidden bg-[var(--bg-panel)] border-b border-[var(--border-hairline)] text-[var(--text-primary)] h-14 px-3 sm:px-4 flex items-center justify-between gap-2 sticky top-0 z-30 w-full max-w-full" data-export-ignore="true">
           <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
@@ -1323,23 +1499,32 @@ export function WorkspaceShell({
             <BrandMark className="gap-2" />
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setDemoOpen(true)}
-              title="Watch Demo Walkthrough"
-              aria-label="Watch Demo Walkthrough"
-              className="p-1.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-panel-subtle)] transition-colors cursor-pointer shrink-0"
-            >
-              <PlayCircle className="w-4 h-4" />
-            </button>
             <ThemeToggle />
             <button
               type="button"
               onClick={() => setSubModalOpen(true)}
-              className="px-2.5 py-1 rounded-full bg-[#CCFF33] text-[#111418] text-[11px] tabular-nums font-bold cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2 py-1 rounded-full bg-[#CCFF33] text-[#111418] text-[10px] tabular-nums font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
-              {isSubscribed ? 'PRO' : `${triesLeft}/${TRIAL_TOTAL_TRIES} (${wallet.balance}p)`}
+              {isSubscribed ? 'PRO' : `${triesLeft}/${TRIAL_TOTAL_TRIES}`}
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                aria-label="Open profile menu"
+                className="p-0.5 rounded-full hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+              >
+                <UserAvatar
+                  displayName={profile.displayName}
+                  email={profile.email}
+                  photoURL={profile.photoURL}
+                  size="sm"
+                />
+              </button>
+              {ProfileDropdownMenu}
+            </div>
           </div>
         </header>
 
@@ -1432,6 +1617,7 @@ export function WorkspaceShell({
 
               {activeTab === 'income' && (
                 <TransactionsView
+                  userId={profile.uid}
                   mode="income"
                   reportingCurrency={profile.defaultCurrency}
                   items={income}
@@ -1455,6 +1641,7 @@ export function WorkspaceShell({
 
               {activeTab === 'expenses' && (
                 <TransactionsView
+                  userId={profile.uid}
                   mode="expenses"
                   reportingCurrency={profile.defaultCurrency}
                   items={expenses}
@@ -1520,6 +1707,7 @@ export function WorkspaceShell({
 
               {activeTab === 'reports' && (
                 <ReportsCalendarView
+                  userId={profile.uid}
                   countryCode={profile.countryCode}
                   accountMode={taxPrefs.accountMode}
                   receiptCount={receipts.length}
@@ -1568,6 +1756,32 @@ export function WorkspaceShell({
                     expenseCount={expenses.length}
                     receiptCount={receipts.length}
                     assessmentCount={savedAssessments.length}
+                  />
+                </Suspense>
+              )}
+
+              {activeTab === 'profile' && (
+                <Suspense
+                  fallback={
+                    <div className="h-64 rounded-3xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] animate-pulse" />
+                  }
+                >
+                  <LazyProfileSettingsView
+                    profile={profile}
+                    accountMode={taxPrefs.accountMode}
+                    isSubscribed={isSubscribed}
+                    subscription={subscription}
+                    triesLeft={triesLeft}
+                    pointsBalance={wallet.balance}
+                    onSaveProfile={handleUpdateProfile}
+                    onChangeAccountMode={handleChangeAccountMode}
+                    onOpenGuidedSetup={() => setGuidedSetupOpen(true)}
+                    onOpenPlans={() => setSubModalOpen(true)}
+                    onOpenDemo={() => setDemoOpen(true)}
+                    onGoHelp={onGoHelp}
+                    onGoFeedback={onGoFeedback}
+                    onGoHome={onGoHome}
+                    onSignOut={onSignOut}
                   />
                 </Suspense>
               )}

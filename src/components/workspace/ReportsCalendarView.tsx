@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarCheck,
   CalendarPlus,
@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { formatDateShort, formatDateTime } from '@/src/lib/currency';
+import { clearUserDraft, loadUserDraft, saveUserDraft } from '@/src/lib/sessionState';
 import { TAX_RULES } from '@/src/lib/taxEngine';
 import {
   downloadIcsFile,
@@ -41,6 +42,7 @@ export interface PriorityTicketItem {
 }
 
 interface ReportsCalendarViewProps {
+  userId: string;
   countryCode: CountryCode;
   accountMode: AccountMode;
   receiptCount: number;
@@ -74,6 +76,7 @@ function getDaysUntil(dueDate: string): number {
 }
 
 export function ReportsCalendarView({
+  userId,
   countryCode,
   accountMode,
   receiptCount,
@@ -97,10 +100,22 @@ export function ReportsCalendarView({
   const currentYear = new Date().getFullYear();
   const yearOptions = [currentYear - 2, currentYear - 1, currentYear, currentYear + 1, currentYear + 2];
 
-  const [title, setTitle] = useState('');
-  const [dueDate, setDueDate] = useState(new Date().toISOString().slice(0, 10));
-  const [category, setCategory] = useState('Estimated Tax');
-  const [notes, setNotes] = useState('');
+  const calDraft = loadUserDraft<{ title: string; dueDate: string; category: string; notes: string }>(
+    userId,
+    'calendar-add'
+  );
+  const [title, setTitle] = useState(calDraft?.title || '');
+  const [dueDate, setDueDate] = useState(calDraft?.dueDate || new Date().toISOString().slice(0, 10));
+  const [category, setCategory] = useState(calDraft?.category || 'Estimated Tax');
+  const [notes, setNotes] = useState(calDraft?.notes || '');
+
+  useEffect(() => {
+    if (!title.trim() && !notes.trim()) {
+      clearUserDraft(userId, 'calendar-add');
+      return;
+    }
+    saveUserDraft(userId, 'calendar-add', { title, dueDate, category, notes });
+  }, [userId, title, dueDate, category, notes]);
   const [adding, setAdding] = useState(false);
   const [seedingDates, setSeedingDates] = useState(false);
   const [calFilter, setCalFilter] = useState<'all' | 'overdue' | 'soon' | 'completed'>('all');
@@ -173,6 +188,7 @@ export function ReportsCalendarView({
         completed: false,
         notes: notes.trim().slice(0, FIELD_LIMITS.calendarNotes),
       });
+      clearUserDraft(userId, 'calendar-add');
       setTitle('');
       setNotes('');
     } finally {

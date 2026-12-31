@@ -1,10 +1,23 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Clock, Loader2 } from 'lucide-react';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { ThemeProvider } from '@/src/components/ThemeContext';
 import { MarketingPage } from '@/src/components/MarketingPage';
 import { WorkspaceShell } from '@/src/components/workspace/WorkspaceShell';
 import type { RecoveryState } from '@/src/components/ResetPasswordPage';
+import {
+  clearAllUserDrafts,
+  clearLastActivity,
+  getInactivityRemainingMs,
+  getLastActivity,
+  INACTIVITY_WARNING_MS,
+  loadLastLocationForUser,
+  sanitizeInternalPath,
+  saveLastLocation,
+  setLastActivity,
+  subscribeCrossTabActivity,
+  type SafeWorkspaceTab,
+} from '@/src/lib/sessionState';
 import {
   ensureUserProvisioned,
   logOutUser,
@@ -149,7 +162,11 @@ function NoryvaApp() {
   const [feedbackSource, setFeedbackSource] = useState<'footer' | 'dashboard' | 'web'>('web');
   const [recoveryState, setRecoveryState] = useState<RecoveryState>('checking');
   const [recoveryExpiredMsg, setRecoveryExpiredMsg] = useState<string | null>(null);
+  const [workspaceTab, setWorkspaceTab] = useState<SafeWorkspaceTab>('overview');
+  const [inactivitySecondsLeft, setInactivitySecondsLeft] = useState<number | null>(null);
   const recoveryActiveRef = useRef(hasRecoveryFlag());
+  const inactivityLoggingOutRef = useRef(false);
+  const lastActivityWriteRef = useRef(0);
 
   const navigate = (target: RoutePath) => {
     if (window.location.pathname !== target) {
@@ -313,6 +330,30 @@ function NoryvaApp() {
         return;
       }
 
+      // Pre-provision reopen check: if reopening after 30+ minutes idle, sign out cleanly before workspace renders
+      if (
+        user &&
+        !isOAuthReturn &&
+        (!event || event === 'INITIAL_SESSION') &&
+        getLastActivity() > 0 &&
+        getInactivityRemainingMs() <= 0
+      ) {
+        clearLastActivity();
+        await supabase.auth.signOut().catch(() => undefined);
+        if (!active) return;
+        setAuthUser(null);
+        setProfile(null);
+        setWallet(null);
+        setSubscription(null);
+        setPendingVerifyEmail(null);
+        setAuthError(null);
+        setAuthNotice('You were signed out due to inactivity.');
+        window.history.replaceState({}, '', '/login');
+        setRoute('/login');
+        setAuthReady(true);
+        return;
+      }
+
       setAuthUser(user);
       if (user) {
         setProvisioning(true);
@@ -323,10 +364,21 @@ function NoryvaApp() {
           setWallet(data.wallet);
           setSubscription(data.subscription);
           if (isOAuthReturn || event === 'SIGNED_IN') {
+            if (isOAuthReturn) {
+              const now = Date.now();
+              lastActivityWriteRef.current = now;
+              setLastActivity(now, true);
+              setInactivitySecondsLeft(null);
+            }
             const pathNow = window.location.pathname;
             if (pathNow === '/' || pathNow === '/login' || pathNow.startsWith('/login/')) {
-              window.history.replaceState({}, '', '/workspace');
-              setRoute('/workspace');
+              const saved = loadLastLocationForUser(user.id);
+              const resumePath = sanitizeInternalPath(saved?.path) || '/workspace';
+              if (saved?.tab) {
+                setWorkspaceTab(saved.tab);
+              }
+              window.history.replaceState({}, '', resumePath);
+              setRoute(resumePath as RoutePath);
             } else if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
               window.history.replaceState({}, '', pathNow);
             }
@@ -359,6 +411,135 @@ function NoryvaApp() {
     };
   }, []);
 
+  // Load saved workspace tab whenever an authenticated user hydrates (reload / reopen)
+  useEffect(() => {
+    if (!authUser?.id || recoveryActiveRef.current) return;
+    const saved = loadLastLocationForUser(authUser.id);
+    if (saved?.tab) {
+      setWorkspaceTab(saved.tab);
+    }
+  }, [authUser?.id]);
+
+  // Save last safe internal page & workspace tab for the signed-in user
+  useEffect(() => {
+    if (!authUser?.id || !authReady || recoveryActiveRef.current) return;
+    const safePath = sanitizeInternalPath(route);
+    if (!safePath) return;
+    saveLastLocation(authUser.id, safePath, safePath === '/workspace' ? workspaceTab : undefined);
+  }, [authUser?.id, authReady, route, workspaceTab]);
+
+  // 30-minute inactivity auto-logout with 1-minute warning, cross-tab sync, and reopen check
+  useEffect(() => {
+    if (!authUser || recoveryActiveRef.current) {
+      setInactivitySecondsLeft(null);
+      inactivityLoggingOutRef.current = false;
+      return;
+    }
+
+    const triggerTimeoutSignOut = async () => {
+      if (inactivityLoggingOutRef.current) return;
+      inactivityLoggingOutRef.current = true;
+      setInactivitySecondsLeft(null);
+      clearLastActivity();
+      // Preserve lastLocation & per-user unfinished drafts so they can resume after signing back in
+      await supabase.auth.signOut().catch(() => undefined);
+      setAuthUser(null);
+      setProfile(null);
+      setWallet(null);
+      setSubscription(null);
+      setPendingVerifyEmail(null);
+      setAuthError(null);
+      setAuthNotice('You were signed out due to inactivity.');
+      window.history.replaceState({}, '', '/login');
+      setRoute('/login');
+      inactivityLoggingOutRef.current = false;
+    };
+
+    const evaluateInactivity = () => {
+      if (inactivityLoggingOutRef.current) return;
+      if (!getLastActivity()) {
+        setLastActivity(Date.now(), false);
+        setInactivitySecondsLeft(null);
+        return;
+      }
+      const remaining = getInactivityRemainingMs();
+      if (remaining <= 0) {
+        triggerTimeoutSignOut();
+      } else if (remaining <= INACTIVITY_WARNING_MS) {
+        setInactivitySecondsLeft(Math.max(1, Math.ceil(remaining / 1000)));
+      } else {
+        setInactivitySecondsLeft(null);
+      }
+    };
+
+    // Immediate check handles reopening the tab or browser after 30+ minutes away
+    evaluateInactivity();
+
+    const recordUserActivity = () => {
+      const now = Date.now();
+      if (now - lastActivityWriteRef.current < 4000) return;
+      lastActivityWriteRef.current = now;
+      setLastActivity(now, true);
+      setInactivitySecondsLeft(null);
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'pointerdown',
+      'keydown',
+      'touchstart',
+      'scroll',
+    ];
+    for (const evt of events) {
+      window.addEventListener(evt, recordUserActivity, { passive: true });
+    }
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        evaluateInactivity();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    window.addEventListener('focus', onVisibilityOrFocus);
+
+    const unsubscribeCrossTab = subscribeCrossTabActivity(() => {
+      setInactivitySecondsLeft(null);
+    });
+
+    const intervalId = window.setInterval(evaluateInactivity, 1000);
+
+    return () => {
+      for (const evt of events) {
+        window.removeEventListener(evt, recordUserActivity);
+      }
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      unsubscribeCrossTab();
+      window.clearInterval(intervalId);
+    };
+  }, [authUser?.id]);
+
+  const handleStaySignedIn = () => {
+    const now = Date.now();
+    lastActivityWriteRef.current = now;
+    setLastActivity(now, true);
+    setInactivitySecondsLeft(null);
+  };
+
+  const resumeAfterLogin = (uid: string) => {
+    const now = Date.now();
+    lastActivityWriteRef.current = now;
+    setLastActivity(now, true);
+    setInactivitySecondsLeft(null);
+
+    const saved = loadLastLocationForUser(uid);
+    const targetPath = sanitizeInternalPath(saved?.path) || '/workspace';
+    if (saved?.tab) {
+      setWorkspaceTab(saved.tab);
+    } else {
+      setWorkspaceTab('overview');
+    }
+    navigate(targetPath as RoutePath);
+  };
+
   const handleSignInEmail = async (email: string, password: string) => {
     setAuthError(null);
     setAuthNotice(null);
@@ -370,7 +551,7 @@ function NoryvaApp() {
       setWallet(data.wallet);
       setSubscription(data.subscription);
       setPendingVerifyEmail(null);
-      navigate('/workspace');
+      resumeAfterLogin(user.id);
     } catch (err) {
       if (err instanceof UnconfirmedEmailError) {
         setPendingVerifyEmail(err.email);
@@ -409,7 +590,7 @@ function NoryvaApp() {
         setProfile(data.profile);
         setWallet(data.wallet);
         setSubscription(data.subscription);
-        navigate('/workspace');
+        resumeAfterLogin(user.id);
       }
       return false;
     } catch (err) {
@@ -465,7 +646,7 @@ function NoryvaApp() {
       setWallet(data.wallet);
       setSubscription(data.subscription);
       setPendingVerifyEmail(null);
-      navigate('/workspace');
+      resumeAfterLogin(user.id);
       return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
@@ -477,6 +658,12 @@ function NoryvaApp() {
   };
 
   const handleSignOut = async () => {
+    const uid = authUser?.id || profile?.uid || '';
+    if (uid) {
+      clearAllUserDrafts(uid);
+    }
+    clearLastActivity();
+    setInactivitySecondsLeft(null);
     recoveryActiveRef.current = false;
     setRecoveryFlag(false);
     await logOutUser();
@@ -510,17 +697,18 @@ function NoryvaApp() {
     }
   };
 
-  // Isolated Admin Login & Dashboard route (/admin/login, /admin, and /admin/feedback)
-  if (route === '/admin' || route === '/admin/login' || route === '/admin/feedback') {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <LazyAdminPanel
-          initialTab={route === '/admin/feedback' ? 'feedback' : 'overview'}
-          onBackToSite={() => navigate('/')}
-        />
-      </Suspense>
-    );
-  }
+  const renderRoute = () => {
+    // Isolated Admin Login & Dashboard route (/admin/login, /admin, and /admin/feedback)
+    if (route === '/admin' || route === '/admin/login' || route === '/admin/feedback') {
+      return (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyAdminPanel
+            initialTab={route === '/admin/feedback' ? 'feedback' : 'overview'}
+            onBackToSite={() => navigate('/')}
+          />
+        </Suspense>
+      );
+    }
 
   // Public Legal pages (/privacy and /terms — accessible directly without login)
   if (route === '/privacy' || route === '/terms') {
@@ -656,6 +844,8 @@ function NoryvaApp() {
           wallet={wallet}
           subscription={subscription}
           pendingPlan={pendingPlan}
+          initialTab={workspaceTab}
+          onTabChange={setWorkspaceTab}
           onClearPendingPlan={() => setPendingPlan(null)}
           onProfileChange={setProfile}
           onWalletChange={setWallet}
@@ -786,6 +976,8 @@ function NoryvaApp() {
         wallet={wallet}
         subscription={subscription}
         pendingPlan={pendingPlan}
+        initialTab={workspaceTab}
+        onTabChange={setWorkspaceTab}
         onClearPendingPlan={() => setPendingPlan(null)}
         onProfileChange={setProfile}
         onWalletChange={setWallet}
@@ -824,6 +1016,60 @@ function NoryvaApp() {
       }}
       onSelectPlan={handleSelectPlanFromMarketing}
     />
+  );
+  };
+
+  const showInactivityWarning =
+    inactivitySecondsLeft !== null && Boolean(authUser) && !recoveryActiveRef.current;
+
+  return (
+    <>
+      {renderRoute()}
+      {showInactivityWarning && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="inactivity-warning-title"
+        >
+          <div className="w-full max-w-md rounded-[24px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-2xl p-6 sm:p-7 text-[var(--text-primary)]">
+            <div className="w-12 h-12 rounded-2xl bg-[#CCFF33] text-[#111418] flex items-center justify-center mb-4">
+              <Clock className="w-6 h-6" />
+            </div>
+            <h2
+              id="inactivity-warning-title"
+              className="text-xl font-bold tracking-tight mb-2"
+            >
+              Still there?
+            </h2>
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)] mb-6">
+              For your security, you will be signed out in{' '}
+              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                {inactivitySecondsLeft} {inactivitySecondsLeft === 1 ? 'second' : 'seconds'}
+              </span>{' '}
+              due to inactivity. Your current page and unfinished entries will be saved for when you return.
+            </p>
+            <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="px-5 py-2.5 rounded-full text-sm font-semibold border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] transition-colors cursor-pointer"
+              >
+                Log out
+              </button>
+              <button
+                type="button"
+                onClick={handleStaySignedIn}
+                autoFocus
+                className="px-6 py-2.5 rounded-full text-sm font-semibold bg-[#CCFF33] text-[#111418] hover:brightness-95 transition-all cursor-pointer"
+              >
+                Stay signed in
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
