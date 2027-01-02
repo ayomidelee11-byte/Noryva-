@@ -13,7 +13,7 @@ import {
   User,
 } from 'lucide-react';
 import { UserAvatar } from '@/src/components/workspace/UserAvatar';
-import { JURISDICTION_LIST } from '@/src/lib/taxEngine';
+import { JURISDICTION_LIST, TAX_RULES } from '@/src/lib/taxEngine';
 import { CURRENCY_LIST, formatDateShort } from '@/src/lib/currency';
 import { clearUserDraft, loadUserDraft, saveUserDraft } from '@/src/lib/sessionState';
 import type { AccountMode } from '@/src/lib/countryTaxModules';
@@ -258,7 +258,11 @@ export function ProfileSettingsView({
                 required
                 value={countryCode}
                 onChange={(e) => {
-                  setCountryCode(e.target.value as CountryCode | '');
+                  const next = e.target.value as CountryCode | '';
+                  setCountryCode(next);
+                  if (next) {
+                    setDefaultCurrency(TAX_RULES[next].currency);
+                  }
                   setSavedOk(false);
                 }}
                 className="w-full h-11 px-4 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"

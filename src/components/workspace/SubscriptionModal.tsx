@@ -9,10 +9,12 @@ import {
   PLAN_ORDER,
 } from '@/src/lib/planLimits';
 import {
+  DEFAULT_NGN_PLAN_PRICING,
   getTrialTriesLeft,
   PLAN_PRICING,
   TRIAL_COST_PER_TRY,
   TRIAL_TOTAL_TRIES,
+  type CountryCode,
   type CreditLedgerEntry,
   type CreditWallet,
   type PlanCadence,
@@ -22,6 +24,7 @@ import {
 interface SubscriptionModalProps {
   open: boolean;
   onClose: () => void;
+  countryCode: CountryCode | '';
   wallet: CreditWallet;
   creditLedger: CreditLedgerEntry[];
   subscription: SubscriptionRecord | null;
@@ -32,6 +35,7 @@ interface SubscriptionModalProps {
 export function SubscriptionModal({
   open,
   onClose,
+  countryCode,
   wallet,
   creditLedger,
   subscription,
@@ -40,6 +44,7 @@ export function SubscriptionModal({
 }: SubscriptionModalProps) {
   const [tab, setTab] = useState<'plans' | 'ledger'>('plans');
   const [busyPlan, setBusyPlan] = useState<PlanCadence | null>(null);
+  const [confirmPlan, setConfirmPlan] = useState<PlanCadence | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
   const [paystackConfig, setPaystackConfig] = useState<PaystackConfigInfo | null>(null);
@@ -47,6 +52,7 @@ export function SubscriptionModal({
   useEffect(() => {
     if (!open) return;
     setTab('plans');
+    setConfirmPlan(null);
     setErrorMsg(null);
     setCheckoutLink(null);
     getPaystackConfig()
@@ -58,6 +64,8 @@ export function SubscriptionModal({
 
   const isSubscribed = isSubscriptionActive(subscription);
   const isExpired = isSubscriptionExpired(subscription);
+  const isNigeria = countryCode === 'NG';
+  const ngnPrices = paystackConfig?.ngnPrices || DEFAULT_NGN_PLAN_PRICING;
   const triesLeft = getTrialTriesLeft(wallet.balance);
 
   const handleCheckout = async (cadence: PlanCadence) => {
@@ -69,11 +77,22 @@ export function SubscriptionModal({
       if (result.authorizationUrl && result.openedNewTab) {
         setCheckoutLink(result.authorizationUrl);
       }
+      setConfirmPlan(null);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to start Paystack checkout.');
     } finally {
       setBusyPlan(null);
     }
+  };
+
+  const handlePlanClick = (cadence: PlanCadence) => {
+    setErrorMsg(null);
+    setCheckoutLink(null);
+    if (isNigeria) {
+      setConfirmPlan(cadence);
+      return;
+    }
+    void handleCheckout(cadence);
   };
 
   return (
@@ -186,6 +205,56 @@ export function SubscriptionModal({
           )}
 
           {tab === 'plans' ? (
+            confirmPlan && isNigeria ? (
+              <div className="max-w-md mx-auto rounded-3xl p-6 sm:p-7 bg-[var(--bg-panel-subtle)] border border-[var(--border-strong)] space-y-5">
+                <div>
+                  <h3 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
+                    Confirm your {PLAN_PRICING[confirmPlan].label} plan
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
+                    Your account country is Nigeria, so this payment is charged in Nigerian naira (NGN) via Paystack.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] p-4 space-y-3 text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-[var(--text-secondary)]">Plan price (USD)</span>
+                    <span className="font-bold text-[var(--text-primary)] tabular-nums">
+                      ${PLAN_PRICING[confirmPlan].priceUsd} USD
+                    </span>
+                  </div>
+                  <div className="border-t border-[var(--border-hairline)] pt-3 flex items-center justify-between gap-4">
+                    <span className="text-[var(--text-secondary)]">Amount to pay (NGN)</span>
+                    <span className="font-display text-xl font-extrabold text-[var(--text-primary)] tabular-nums">
+                      ₦{ngnPrices[confirmPlan].toLocaleString('en-NG')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col-reverse sm:flex-row gap-3">
+                  <button
+                    type="button"
+                    disabled={busyPlan !== null}
+                    onClick={() => {
+                      setConfirmPlan(null);
+                      setErrorMsg(null);
+                    }}
+                    className="flex-1 py-2.5 px-4 text-xs font-bold rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-panel)] cursor-pointer disabled:opacity-60"
+                  >
+                    Go back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyPlan !== null}
+                    onClick={() => void handleCheckout(confirmPlan)}
+                    className="flex-1 py-2.5 px-4 text-xs font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 hover:opacity-90"
+                  >
+                    {busyPlan === confirmPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    Proceed to payment
+                  </button>
+                </div>
+              </div>
+            ) : (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {PLAN_ORDER.map((cadence) => {
@@ -253,7 +322,7 @@ export function SubscriptionModal({
                       <button
                         type="button"
                         disabled={busyPlan !== null || isCurrent}
-                        onClick={() => handleCheckout(cadence)}
+                        onClick={() => handlePlanClick(cadence)}
                         className={`w-full py-2.5 text-xs font-bold rounded-full inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed transition-opacity hover:opacity-90 ${
                           isCurrent
                             ? 'bg-[#CCFF33] text-[#111418]'
@@ -278,6 +347,7 @@ export function SubscriptionModal({
                 </span>
               </p>
             </>
+            )
           ) : (
             <div className="space-y-3">
               <div className="flex items-center gap-3 p-4 bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-xs">

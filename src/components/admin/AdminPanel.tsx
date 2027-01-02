@@ -14,7 +14,7 @@ import {
 import { BrandMark } from '@/src/components/BrandMark';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
 import { formatDateTime } from '@/src/lib/currency';
-import type { TaxRuleMetadata } from '@/src/types';
+import { DEFAULT_NGN_PLAN_PRICING, PLAN_PRICING, type PlanCadence, type TaxRuleMetadata } from '@/src/types';
 
 interface AdminOverview {
   totalUsers: number;
@@ -74,7 +74,7 @@ interface AdminFeedbackCounts {
 }
 
 interface AdminPanelProps {
-  initialTab?: 'overview' | 'users' | 'rules' | 'logs' | 'feedback';
+  initialTab?: 'overview' | 'users' | 'rules' | 'pricing' | 'logs' | 'feedback';
   onBackToSite: () => void;
 }
 
@@ -89,7 +89,15 @@ export function AdminPanel({ initialTab = 'overview', onBackToSite }: AdminPanel
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
-  const [tab, setTab] = useState<'overview' | 'users' | 'rules' | 'logs' | 'feedback'>(initialTab);
+  const [tab, setTab] = useState<'overview' | 'users' | 'rules' | 'pricing' | 'logs' | 'feedback'>(initialTab);
+  const [ngnPricesDraft, setNgnPricesDraft] = useState<Record<PlanCadence, string>>({
+    weekly: String(DEFAULT_NGN_PLAN_PRICING.weekly),
+    monthly: String(DEFAULT_NGN_PLAN_PRICING.monthly),
+    quarterly: String(DEFAULT_NGN_PLAN_PRICING.quarterly),
+    yearly: String(DEFAULT_NGN_PLAN_PRICING.yearly),
+  });
+  const [pricingPersisted, setPricingPersisted] = useState<boolean>(true);
+  const [pricingBusy, setPricingBusy] = useState(false);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [rules, setRules] = useState<TaxRuleMetadata[]>([]);
@@ -170,23 +178,25 @@ export function AdminPanel({ initialTab = 'overview', onBackToSite }: AdminPanel
     setDataLoading(true);
     try {
       const headers = { Authorization: `Bearer ${t}` };
-      const [ovRes, uRes, rRes, lRes, fbRes] = await Promise.all([
+      const [ovRes, uRes, rRes, lRes, fbRes, prRes] = await Promise.all([
         fetch('/api/admin/overview', { headers }),
         fetch('/api/admin/users', { headers }),
         fetch('/api/admin/tax-rules', { headers }),
         fetch('/api/admin/logs', { headers }),
         fetch('/api/admin/feedback', { headers }),
+        fetch('/api/admin/pricing', { headers }),
       ]);
       if (ovRes.status === 401) {
         setToken(null);
         return;
       }
-      const [ov, us, ru, lo, fb] = await Promise.all([
+      const [ov, us, ru, lo, fb, pr] = await Promise.all([
         parseJsonSafely(ovRes),
         parseJsonSafely(uRes),
         parseJsonSafely(rRes),
         parseJsonSafely(lRes),
         parseJsonSafely(fbRes),
+        parseJsonSafely(prRes),
       ]);
       if (ovRes.ok) setOverview(ov as unknown as AdminOverview);
       if (uRes.ok) setUsers((us.users as AdminUserRow[]) || []);
@@ -197,10 +207,57 @@ export function AdminPanel({ initialTab = 'overview', onBackToSite }: AdminPanel
         if (fb.counts) setFeedbackCounts(fb.counts as AdminFeedbackCounts);
         if (fb.storage === 'memory' || fb.storage === 'supabase') setFeedbackStorage(fb.storage);
       }
+      if (prRes.ok && pr.ngnPrices && typeof pr.ngnPrices === 'object') {
+        const np = pr.ngnPrices as Partial<Record<PlanCadence, number>>;
+        setNgnPricesDraft({
+          weekly: String(np.weekly ?? DEFAULT_NGN_PLAN_PRICING.weekly),
+          monthly: String(np.monthly ?? DEFAULT_NGN_PLAN_PRICING.monthly),
+          quarterly: String(np.quarterly ?? DEFAULT_NGN_PLAN_PRICING.quarterly),
+          yearly: String(np.yearly ?? DEFAULT_NGN_PLAN_PRICING.yearly),
+        });
+        setPricingPersisted(Boolean(pr.persistedToDb));
+      }
     } catch {
       setFeedback('Could not load admin data from the server.');
     } finally {
       setDataLoading(false);
+    }
+  };
+
+  const handleSaveNgnPricing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    setPricingBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/pricing', {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          ngnPrices: {
+            weekly: Number(ngnPricesDraft.weekly),
+            monthly: Number(ngnPricesDraft.monthly),
+            quarterly: Number(ngnPricesDraft.quarterly),
+            yearly: Number(ngnPricesDraft.yearly),
+          },
+        }),
+      });
+      const data = await parseJsonSafely(res);
+      if (!res.ok) {
+        setFeedback(typeof data.error === 'string' ? data.error : 'Could not update NGN pricing.');
+        return;
+      }
+      setPricingPersisted(Boolean(data.persistedToDb));
+      setFeedback(
+        typeof data.warning === 'string'
+          ? data.warning
+          : 'NGN plan prices updated successfully.'
+      );
+      await loadAdminData(token);
+    } catch {
+      setFeedback('Unable to save NGN pricing right now.');
+    } finally {
+      setPricingBusy(false);
     }
   };
 
@@ -478,6 +535,7 @@ export function AdminPanel({ initialTab = 'overview', onBackToSite }: AdminPanel
                 ['overview', 'Overview'],
                 ['users', 'Users & Credits'],
                 ['rules', 'Tax Rule Versions'],
+                ['pricing', 'NGN Pricing'],
                 ['feedback', `Feedback${feedbackCounts.open > 0 ? ` (${feedbackCounts.open})` : ''}`],
                 ['logs', 'AI & Export Logs'],
               ] as const
@@ -880,6 +938,71 @@ export function AdminPanel({ initialTab = 'overview', onBackToSite }: AdminPanel
               )}
             </div>
           </div>
+        )}
+
+        {tab === 'pricing' && (
+          <form
+            onSubmit={handleSaveNgnPricing}
+            className="bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6 space-y-5 max-w-2xl"
+          >
+            <div>
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                Nigeria (NGN) Subscription Prices
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">
+                Only administrators can edit these amounts. Nigerian accounts see the USD list price
+                and confirm these NGN amounts before paying via Paystack. All other countries are
+                charged in USD.
+              </p>
+            </div>
+
+            {!pricingPersisted && (
+              <div className="p-3 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)]">
+                Using in-memory storage. Run <code className="font-mono">docs/NGN_PRICING_SQL.sql</code> in Supabase to persist edits across server restarts.
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {(['weekly', 'monthly', 'quarterly', 'yearly'] as PlanCadence[]).map((cadence) => (
+                <label key={cadence} className="block space-y-1.5">
+                  <span className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
+                    <span>{PLAN_PRICING[cadence].label}</span>
+                    <span className="text-[var(--text-secondary)] tabular-nums">
+                      USD ${PLAN_PRICING[cadence].priceUsd}
+                    </span>
+                  </span>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--text-secondary)]">
+                      ₦
+                    </span>
+                    <input
+                      type="number"
+                      min={100}
+                      max={100000000}
+                      step={1}
+                      required
+                      value={ngnPricesDraft[cadence]}
+                      onChange={(e) =>
+                        setNgnPricesDraft((prev) => ({ ...prev, [cadence]: e.target.value }))
+                      }
+                      className="w-full h-11 pl-8 pr-3 text-sm tabular-nums bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-xl text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
+                    />
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={pricingBusy}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 disabled:opacity-60 cursor-pointer"
+              >
+                {pricingBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Save NGN Prices
+              </button>
+            </div>
+          </form>
         )}
 
         {tab === 'logs' && (

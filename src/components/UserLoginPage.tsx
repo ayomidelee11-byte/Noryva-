@@ -8,8 +8,7 @@ import {
   GOOGLE_CLIENT_ID,
   loadGoogleIdentityScript,
 } from '@/src/lib/supabase';
-import { JURISDICTION_LIST } from '@/src/lib/taxEngine';
-import { CURRENCY_LIST } from '@/src/lib/currency';
+import { JURISDICTION_LIST, TAX_RULES } from '@/src/lib/taxEngine';
 import type { CountryCode, CurrencyCode, UserType } from '@/src/types';
 
 interface UserLoginPageProps {
@@ -27,7 +26,11 @@ interface UserLoginPageProps {
   ) => Promise<boolean>;
   onVerifyCode: (email: string, code: string) => Promise<boolean>;
   onResendCode: (email: string) => Promise<boolean>;
-  onGoogleCredential: (idToken: string, rawNonce: string) => Promise<boolean>;
+  onGoogleCredential: (
+    idToken: string,
+    rawNonce: string,
+    prefs?: { countryCode?: CountryCode; defaultCurrency?: CurrencyCode; userType?: UserType }
+  ) => Promise<boolean>;
   onForgotPassword?: (email: string) => void;
   onClearFeedback?: () => void;
   initialMode?: 'signin' | 'signup';
@@ -77,6 +80,19 @@ export function UserLoginPage({
   const rawNonceRef = useRef<string>('');
   const onGoogleCredentialRef = useRef(onGoogleCredential);
   onGoogleCredentialRef.current = onGoogleCredential;
+  const googlePrefsRef = useRef<{
+    countryCode?: CountryCode;
+    defaultCurrency?: CurrencyCode;
+    userType?: UserType;
+  }>({});
+  googlePrefsRef.current =
+    mode === 'signup' && countryCode
+      ? {
+          countryCode,
+          defaultCurrency: (defaultCurrency || TAX_RULES[countryCode].currency) as CurrencyCode,
+          userType,
+        }
+      : {};
 
   useEffect(() => {
     if (pendingVerifyEmail) {
@@ -120,8 +136,8 @@ export function UserLoginPage({
     if (!email.trim() || !password) return;
     setLocalError(null);
     if (mode === 'signup') {
-      if (!countryCode || !defaultCurrency) {
-        setLocalError('Please select your country and currency to continue.');
+      if (!countryCode) {
+        setLocalError('Please select your country to continue.');
         return;
       }
     }
@@ -130,10 +146,11 @@ export function UserLoginPage({
       if (mode === 'signin') {
         await onSignInEmail(email, password);
       } else {
+        const derivedCurrency = TAX_RULES[countryCode as CountryCode].currency;
         const needsConfirm = await onSignUpEmail(email, password, {
           displayName,
           countryCode: countryCode as CountryCode,
-          defaultCurrency: defaultCurrency as CurrencyCode,
+          defaultCurrency: derivedCurrency,
           userType,
         });
         if (needsConfirm) {
@@ -190,7 +207,11 @@ export function UserLoginPage({
             const rawNonce = rawNonceRef.current;
             setGoogleLoading(true);
             try {
-              const ok = await onGoogleCredentialRef.current(response.credential, rawNonce);
+              const ok = await onGoogleCredentialRef.current(
+                response.credential,
+                rawNonce,
+                googlePrefsRef.current
+              );
               if (!ok && !cancelled) {
                 // Rotate to a fresh single-use nonce on failure
                 setGisVersion((v) => v + 1);
@@ -441,48 +462,30 @@ export function UserLoginPage({
 
                 {mode === 'signup' && (
                   <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="block">
-                        <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Country</span>
-                        <select
-                          required
-                          value={countryCode}
-                          onChange={(e) => {
-                            const next = e.target.value as CountryCode | '';
-                            setCountryCode(next);
-                            setLocalError(null);
-                            if (next) {
-                              const found = JURISDICTION_LIST.find((j) => j.countryCode === next);
-                              if (found) setDefaultCurrency(found.currency);
-                            }
-                          }}
-                          className="w-full h-10 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
-                        >
-                          <option value="">Select your country</option>
-                          {JURISDICTION_LIST.map((j) => (
-                            <option key={j.countryCode} value={j.countryCode}>{j.countryName}</option>
-                          ))}
-                        </select>
-                      </label>
-
-                      <label className="block">
-                        <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Currency</span>
-                        <select
-                          required
-                          value={defaultCurrency}
-                          onChange={(e) => {
-                            setDefaultCurrency(e.target.value as CurrencyCode | '');
-                            setLocalError(null);
-                          }}
-                          className="w-full h-10 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
-                        >
-                          <option value="">Select currency</option>
-                          {CURRENCY_LIST.map((c) => (
-                            <option key={c.code} value={c.code}>{c.code}</option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
+                    <label className="block">
+                      <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Country</span>
+                      <select
+                        required
+                        value={countryCode}
+                        onChange={(e) => {
+                          const next = e.target.value as CountryCode | '';
+                          setCountryCode(next);
+                          setLocalError(null);
+                          setDefaultCurrency(next ? TAX_RULES[next].currency : '');
+                        }}
+                        className="w-full h-10 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
+                      >
+                        <option value="">Select your country</option>
+                        {JURISDICTION_LIST.map((j) => (
+                          <option key={j.countryCode} value={j.countryCode}>{j.countryName}</option>
+                        ))}
+                      </select>
+                      {countryCode && (
+                        <p className="mt-1.5 text-[11px] text-[var(--text-secondary)]">
+                          Currency &amp; tax rules set automatically: <strong className="text-[var(--text-primary)]">{TAX_RULES[countryCode].currency}</strong>
+                        </p>
+                      )}
+                    </label>
 
                     <label className="block">
                       <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Profile Type</span>

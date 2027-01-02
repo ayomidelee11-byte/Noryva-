@@ -28,9 +28,11 @@ import {
   supabase,
   testConnection,
   UnconfirmedEmailError,
+  updateUserProfile,
   verifyEmailOtpCode,
   type AuthUser,
 } from '@/src/lib/supabase';
+import { JURISDICTION_LIST, TAX_RULES } from '@/src/lib/taxEngine';
 import { resolveJurisdictionFromQuery, type CalculatorCountryCode } from '@/src/lib/taxProfiles';
 import type {
   CountryCode,
@@ -164,6 +166,10 @@ function NoryvaApp() {
   const [recoveryExpiredMsg, setRecoveryExpiredMsg] = useState<string | null>(null);
   const [workspaceTab, setWorkspaceTab] = useState<SafeWorkspaceTab>('overview');
   const [inactivitySecondsLeft, setInactivitySecondsLeft] = useState<number | null>(null);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [setupCountry, setSetupCountry] = useState<CountryCode | ''>('');
+  const [setupBusy, setSetupBusy] = useState(false);
+  const [setupError, setSetupError] = useState<string | null>(null);
   const recoveryActiveRef = useRef(hasRecoveryFlag());
   const inactivityLoggingOutRef = useRef(false);
   const lastActivityWriteRef = useRef(0);
@@ -634,14 +640,15 @@ function NoryvaApp() {
 
   const handleGoogleCredential = async (
     idToken: string,
-    rawNonce: string
+    rawNonce: string,
+    prefs?: { countryCode?: CountryCode; defaultCurrency?: CurrencyCode; userType?: UserType }
   ): Promise<boolean> => {
     setAuthError(null);
     setAuthNotice(null);
     try {
       const user = await signInWithGoogleIdToken(idToken, rawNonce);
       setProvisioning(true);
-      const data = await ensureUserProvisioned(user);
+      const data = await ensureUserProvisioned(user, prefs);
       setProfile(data.profile);
       setWallet(data.wallet);
       setSubscription(data.subscription);
@@ -657,7 +664,40 @@ function NoryvaApp() {
     }
   };
 
+  const handleCompleteCountrySetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authUser || !profile) return;
+    if (!setupCountry) {
+      setSetupError('Please select your country to continue.');
+      return;
+    }
+    setSetupBusy(true);
+    setSetupError(null);
+    try {
+      const derivedCurrency = TAX_RULES[setupCountry].currency;
+      await updateUserProfile(authUser.id, {
+        countryCode: setupCountry,
+        defaultCurrency: derivedCurrency,
+      });
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              countryCode: setupCountry,
+              defaultCurrency: derivedCurrency,
+            }
+          : prev
+      );
+      setSetupCountry('');
+    } catch (err) {
+      setSetupError(err instanceof Error ? err.message : 'Could not save your country. Please try again.');
+    } finally {
+      setSetupBusy(false);
+    }
+  };
+
   const handleSignOut = async () => {
+    setSignOutConfirmOpen(false);
     const uid = authUser?.id || profile?.uid || '';
     if (uid) {
       clearAllUserDrafts(uid);
@@ -838,6 +878,71 @@ function NoryvaApp() {
   // Separate Customer / Member Login page (/login)
   if (route === '/login') {
     if (authUser && profile && wallet && !recoveryActiveRef.current) {
+      if (!profile.countryCode || !profile.defaultCurrency) {
+        return (
+          <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-4">
+            <form
+              onSubmit={handleCompleteCountrySetup}
+              className="w-full max-w-md noryva-card p-6 sm:p-8 space-y-5"
+            >
+              <div>
+                <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                  Select your country
+                </h1>
+                <p className="text-sm text-[var(--text-secondary)] mt-1.5">
+                  We&apos;ll set up your workspace currency and tax rules automatically.
+                </p>
+              </div>
+              <label className="block">
+                <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Country
+                </span>
+                <select
+                  required
+                  value={setupCountry}
+                  onChange={(e) => {
+                    setSetupCountry(e.target.value as CountryCode | '');
+                    setSetupError(null);
+                  }}
+                  className="w-full h-11 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
+                >
+                  <option value="">Select your country</option>
+                  {JURISDICTION_LIST.map((j) => (
+                    <option key={j.countryCode} value={j.countryCode}>
+                      {j.countryName}
+                    </option>
+                  ))}
+                </select>
+                {setupCountry && (
+                  <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                    Currency: <strong className="text-[var(--text-primary)]">{TAX_RULES[setupCountry].currency}</strong>
+                  </p>
+                )}
+              </label>
+              {setupError && (
+                <div className="p-3 text-xs font-medium text-[var(--accent-danger)] bg-[var(--accent-danger-soft)] rounded-2xl">
+                  {setupError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={setupBusy || !setupCountry}
+                className="w-full h-11 flex items-center justify-center gap-2 bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] rounded-full text-sm font-bold disabled:opacity-60 cursor-pointer"
+              >
+                {setupBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                Continue
+              </button>
+              <button
+                type="button"
+                onClick={() => setSignOutConfirmOpen(true)}
+                className="w-full text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                Log out
+              </button>
+            </form>
+          </div>
+        );
+      }
       return (
         <WorkspaceShell
           profile={profile}
@@ -850,7 +955,7 @@ function NoryvaApp() {
           onProfileChange={setProfile}
           onWalletChange={setWallet}
           onSubscriptionChange={setSubscription}
-          onSignOut={handleSignOut}
+          onSignOut={() => setSignOutConfirmOpen(true)}
           onGoHome={() => navigate('/')}
           onGoHelp={() => navigate('/help')}
           onGoFeedback={() => {
@@ -970,6 +1075,72 @@ function NoryvaApp() {
       );
     }
 
+    if (!profile.countryCode || !profile.defaultCurrency) {
+      return (
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCompleteCountrySetup}
+            className="w-full max-w-md noryva-card p-6 sm:p-8 space-y-5"
+          >
+            <div>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                Select your country
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)] mt-1.5">
+                We&apos;ll set up your workspace currency and tax rules automatically.
+              </p>
+            </div>
+            <label className="block">
+              <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Country
+              </span>
+              <select
+                required
+                value={setupCountry}
+                onChange={(e) => {
+                  setSetupCountry(e.target.value as CountryCode | '');
+                  setSetupError(null);
+                }}
+                className="w-full h-11 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
+              >
+                <option value="">Select your country</option>
+                {JURISDICTION_LIST.map((j) => (
+                  <option key={j.countryCode} value={j.countryCode}>
+                    {j.countryName}
+                  </option>
+                ))}
+              </select>
+              {setupCountry && (
+                <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                  Currency: <strong className="text-[var(--text-primary)]">{TAX_RULES[setupCountry].currency}</strong>
+                </p>
+              )}
+            </label>
+            {setupError && (
+              <div className="p-3 text-xs font-medium text-[var(--accent-danger)] bg-[var(--accent-danger-soft)] rounded-2xl">
+                {setupError}
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={setupBusy || !setupCountry}
+              className="w-full h-11 flex items-center justify-center gap-2 bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] rounded-full text-sm font-bold disabled:opacity-60 cursor-pointer"
+            >
+              {setupBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+              Continue
+            </button>
+            <button
+              type="button"
+              onClick={() => setSignOutConfirmOpen(true)}
+              className="w-full text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              Log out
+            </button>
+          </form>
+        </div>
+      );
+    }
+
     return (
       <WorkspaceShell
         profile={profile}
@@ -982,7 +1153,7 @@ function NoryvaApp() {
         onProfileChange={setProfile}
         onWalletChange={setWallet}
         onSubscriptionChange={setSubscription}
-        onSignOut={handleSignOut}
+        onSignOut={() => setSignOutConfirmOpen(true)}
         onGoHome={() => navigate('/')}
         onGoHelp={() => navigate('/help')}
         onGoFeedback={() => {
@@ -1064,6 +1235,40 @@ function NoryvaApp() {
                 className="px-6 py-2.5 rounded-full text-sm font-semibold bg-[#CCFF33] text-[#111418] hover:brightness-95 transition-all cursor-pointer"
               >
                 Stay signed in
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {signOutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="signout-confirm-title"
+        >
+          <div className="w-full max-w-sm rounded-[24px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-2xl p-6 text-[var(--text-primary)] space-y-5">
+            <h2
+              id="signout-confirm-title"
+              className="text-lg font-bold tracking-tight"
+            >
+              Do you want to sign out?
+            </h2>
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setSignOutConfirmOpen(false)}
+                autoFocus
+                className="px-5 py-2.5 rounded-full text-sm font-semibold border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] transition-colors cursor-pointer"
+              >
+                Go back
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="px-6 py-2.5 rounded-full text-sm font-semibold bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                Yes
               </button>
             </div>
           </div>

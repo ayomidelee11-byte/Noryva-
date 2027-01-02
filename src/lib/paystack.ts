@@ -6,6 +6,7 @@ export interface PaystackConfigInfo {
   mode: 'test' | 'live' | 'unconfigured';
   currency: string;
   autoRenew: boolean;
+  ngnPrices?: Record<PlanCadence, number>;
 }
 
 export interface PaystackInitResult {
@@ -13,6 +14,7 @@ export interface PaystackInitResult {
   reference: string;
   planCadence: PlanCadence;
   amountUsd: number;
+  chargeAmount?: number;
   currency: string;
   mode: 'test' | 'live';
   autoRenew: boolean;

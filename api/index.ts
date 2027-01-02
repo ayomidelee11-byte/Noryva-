@@ -563,7 +563,7 @@ async function consumeOneServerTrialTry(
   };
 }
 
-// Canonical server-side pricing for Paystack checkout (amount in USD cents; never trusts client values)
+// Canonical server-side pricing for Paystack checkout (never trusts client values)
 const SERVER_PLAN_PRICING: Record<
   PaidPlanCadence,
   { label: string; priceUsd: number; amountSubunit: number; currency: 'USD'; days: number }
@@ -574,13 +574,111 @@ const SERVER_PLAN_PRICING: Record<
   yearly: { label: 'Yearly', priceUsd: 199, amountSubunit: 19900, currency: 'USD', days: 365 },
 };
 
+const DEFAULT_NGN_PRICES: Record<PaidPlanCadence, number> = {
+  weekly: 12500,
+  monthly: 33300,
+  quarterly: 82000,
+  yearly: 276700,
+};
+
+const NGN_SETTINGS_KEY = 'paystack_ngn_prices';
+let cachedNgnPrices: Record<PaidPlanCadence, number> = { ...DEFAULT_NGN_PRICES };
+
+function isValidNgnPrice(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    Number.isInteger(value) &&
+    value >= 100 &&
+    value <= 100_000_000
+  );
+}
+
+function normalizeNgnPrices(input: unknown): Record<PaidPlanCadence, number> {
+  const rec = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  return {
+    weekly: isValidNgnPrice(Number(rec.weekly)) ? Number(rec.weekly) : DEFAULT_NGN_PRICES.weekly,
+    monthly: isValidNgnPrice(Number(rec.monthly)) ? Number(rec.monthly) : DEFAULT_NGN_PRICES.monthly,
+    quarterly: isValidNgnPrice(Number(rec.quarterly)) ? Number(rec.quarterly) : DEFAULT_NGN_PRICES.quarterly,
+    yearly: isValidNgnPrice(Number(rec.yearly)) ? Number(rec.yearly) : DEFAULT_NGN_PRICES.yearly,
+  };
+}
+
+async function loadServerNgnPrices(): Promise<{ prices: Record<PaidPlanCadence, number>; persistedToDb: boolean }> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    try {
+      const { data, error } = await sb
+        .from('app_settings')
+        .select('value')
+        .eq('key', NGN_SETTINGS_KEY)
+        .maybeSingle();
+      if (!error && data && data.value) {
+        const normalized = normalizeNgnPrices(data.value);
+        cachedNgnPrices = normalized;
+        return { prices: { ...normalized }, persistedToDb: true };
+      }
+      if (!error) {
+        return { prices: { ...cachedNgnPrices }, persistedToDb: true };
+      }
+    } catch {
+      // app_settings table may not be created yet; fall back to in-memory/default prices
+    }
+  }
+  return { prices: { ...cachedNgnPrices }, persistedToDb: false };
+}
+
+async function saveServerNgnPrices(
+  prices: Record<PaidPlanCadence, number>
+): Promise<{ ok: boolean; persistedToDb: boolean; error?: string }> {
+  cachedNgnPrices = { ...prices };
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    return { ok: true, persistedToDb: false };
+  }
+  try {
+    const { error } = await sb.from('app_settings').upsert(
+      {
+        key: NGN_SETTINGS_KEY,
+        value: prices,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' }
+    );
+    if (error) {
+      return { ok: true, persistedToDb: false, error: error.message };
+    }
+    return { ok: true, persistedToDb: true };
+  } catch (err) {
+    return {
+      ok: true,
+      persistedToDb: false,
+      error: err instanceof Error ? err.message : 'Unable to save to app_settings',
+    };
+  }
+}
+
+function resolveExpectedCharge(
+  countryCode: string,
+  cadence: PaidPlanCadence,
+  ngnPrices: Record<PaidPlanCadence, number>
+): { currency: 'USD' | 'NGN'; amountSubunit: number; displayAmount: number } {
+  if (countryCode.trim().toUpperCase() === 'NG') {
+    const ngn = ngnPrices[cadence];
+    return { currency: 'NGN', amountSubunit: ngn * 100, displayAmount: ngn };
+  }
+  const usdPlan = SERVER_PLAN_PRICING[cadence];
+  return { currency: 'USD', amountSubunit: usdPlan.amountSubunit, displayAmount: usdPlan.priceUsd };
+}
+
 interface PendingPaystackTx {
   reference: string;
   userId: string;
   email: string;
   planCadence: PaidPlanCadence;
   expectedAmount: number;
-  expectedCurrency: 'USD';
+  expectedCurrency: 'USD' | 'NGN';
+  countryCode?: string;
   status: 'pending' | 'verified' | 'failed';
   createdAt: string;
   verifiedAt?: string;
@@ -1321,13 +1419,15 @@ export function createApiApp(): express.Express {
   });
 
   // Public Paystack mode/configuration status (never exposes keys)
-  app.get('/api/paystack/config', (_req, res) => {
+  app.get('/api/paystack/config', async (_req, res) => {
     const mode = getPaystackMode();
+    const { prices: ngnPrices } = await loadServerNgnPrices();
     res.json({
       configured: mode !== 'unconfigured',
       mode,
       currency: 'USD',
       autoRenew: false,
+      ngnPrices,
     });
   });
 
@@ -1357,7 +1457,39 @@ export function createApiApp(): express.Express {
       return;
     }
 
+    // Determine checkout amount and currency strictly from the user's saved profile country
+    const sb = getSupabaseAdmin();
+    if (!sb) {
+      res.status(503).json({
+        error: 'SUPABASE_SERVICE_ROLE_KEY is required on the server to verify your saved country for billing.',
+        code: 'SERVER_CONFIG_REQUIRED',
+      });
+      return;
+    }
+
+    const { data: profileRow, error: profileErr } = await sb
+      .from('profiles')
+      .select('country_code')
+      .eq('id', caller.userId)
+      .maybeSingle();
+
+    if (profileErr) {
+      res.status(500).json({ error: 'Unable to verify your saved country right now.' });
+      return;
+    }
+
+    const savedCountry = cleanText(profileRow?.country_code, 8).toUpperCase();
+    if (!savedCountry) {
+      res.status(400).json({
+        error: 'Please select your country in your account settings before subscribing.',
+        code: 'COUNTRY_REQUIRED',
+      });
+      return;
+    }
+
     const plan = SERVER_PLAN_PRICING[rawCadence];
+    const { prices: ngnPrices } = await loadServerNgnPrices();
+    const charge = resolveExpectedCharge(savedCountry, rawCadence, ngnPrices);
     const reference = `nry_${rawCadence}_${crypto.randomBytes(10).toString('hex')}`;
     const callbackOrigin = resolveSafeCallbackOrigin(req);
     const callbackUrl = `${callbackOrigin}/workspace?payment=verify&reference=${encodeURIComponent(reference)}`;
@@ -1371,15 +1503,16 @@ export function createApiApp(): express.Express {
         },
         body: JSON.stringify({
           email: caller.email,
-          amount: plan.amountSubunit,
-          currency: plan.currency,
+          amount: charge.amountSubunit,
+          currency: charge.currency,
           reference,
           callback_url: callbackUrl,
           metadata: {
             user_id: caller.userId,
             plan_cadence: rawCadence,
-            expected_amount: plan.amountSubunit,
-            expected_currency: plan.currency,
+            country_code: savedCountry,
+            expected_amount: charge.amountSubunit,
+            expected_currency: charge.currency,
             auto_renew: false,
             app: 'noryva',
           },
@@ -1403,38 +1536,37 @@ export function createApiApp(): express.Express {
         userId: caller.userId,
         email: caller.email,
         planCadence: rawCadence,
-        expectedAmount: plan.amountSubunit,
-        expectedCurrency: plan.currency,
+        expectedAmount: charge.amountSubunit,
+        expectedCurrency: charge.currency,
+        countryCode: savedCountry,
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
       paystackTxStore.set(reference, txRecord);
 
       // Persist pending attempt in Supabase when paystack_transactions table exists
-      const sb = getSupabaseAdmin();
-      if (sb) {
-        sb.from('paystack_transactions')
-          .insert({
-            reference,
-            user_id: caller.userId,
-            email: caller.email,
-            plan_cadence: rawCadence,
-            expected_amount: plan.amountSubunit,
-            currency: plan.currency,
-            status: 'pending',
-          })
-          .then(
-            () => undefined,
-            () => undefined
-          );
-      }
+      sb.from('paystack_transactions')
+        .insert({
+          reference,
+          user_id: caller.userId,
+          email: caller.email,
+          plan_cadence: rawCadence,
+          expected_amount: charge.amountSubunit,
+          currency: charge.currency,
+          status: 'pending',
+        })
+        .then(
+          () => undefined,
+          () => undefined
+        );
 
       res.json({
         authorizationUrl: psJson.data.authorization_url,
         reference,
         planCadence: rawCadence,
         amountUsd: plan.priceUsd,
-        currency: plan.currency,
+        chargeAmount: charge.displayAmount,
+        currency: charge.currency,
         mode: getPaystackMode(),
         autoRenew: false,
       });
@@ -1660,8 +1792,12 @@ export function createApiApp(): express.Express {
     const verifiedCurrency = cleanText(verifyData.currency, 8).toUpperCase();
     const verifiedStatus = cleanText(verifyData.status, 24).toLowerCase();
 
-    // Cross-check pending attempt record if we have it
+    // Resolve authoritative expected amount & currency from initialized order (memory or DB)
+    // or fall back to user's saved profile country + current server pricing (never client/webhook metadata).
     const pendingTx = paystackTxStore.get(reference);
+    let expectedAmount: number | null = pendingTx ? pendingTx.expectedAmount : null;
+    let expectedCurrency: 'USD' | 'NGN' | null = pendingTx ? pendingTx.expectedCurrency : null;
+
     if (
       pendingTx &&
       (pendingTx.userId !== verifiedUserId ||
@@ -1674,11 +1810,57 @@ export function createApiApp(): express.Express {
       return;
     }
 
+    if (expectedAmount === null || expectedCurrency === null) {
+      try {
+        const { data: txRow } = await sb
+          .from('paystack_transactions')
+          .select('user_id,plan_cadence,expected_amount,currency')
+          .eq('reference', reference)
+          .maybeSingle();
+        if (txRow) {
+          const rowCurrency = cleanText(txRow.currency, 8).toUpperCase();
+          if (
+            String(txRow.user_id) !== verifiedUserId ||
+            String(txRow.plan_cadence) !== verifiedCadence
+          ) {
+            res.status(400).json({ error: 'Payment details do not match initialized order.' });
+            return;
+          }
+          if (
+            (rowCurrency === 'USD' || rowCurrency === 'NGN') &&
+            Number.isInteger(Number(txRow.expected_amount))
+          ) {
+            expectedAmount = Number(txRow.expected_amount);
+            expectedCurrency = rowCurrency;
+          }
+        }
+      } catch {
+        // Table may not exist yet; derive from saved profile country below
+      }
+    }
+
+    if (expectedAmount === null || expectedCurrency === null) {
+      const { data: profRow } = await sb
+        .from('profiles')
+        .select('country_code')
+        .eq('id', verifiedUserId)
+        .maybeSingle();
+      const savedCountry = cleanText(profRow?.country_code, 8).toUpperCase();
+      if (!savedCountry) {
+        res.status(400).json({ error: 'Cannot verify payment currency without a saved account country.' });
+        return;
+      }
+      const { prices: ngnPrices } = await loadServerNgnPrices();
+      const resolved = resolveExpectedCharge(savedCountry, verifiedCadence, ngnPrices);
+      expectedAmount = resolved.amountSubunit;
+      expectedCurrency = resolved.currency;
+    }
+
     if (
       verifiedStatus !== 'success' ||
       !Number.isInteger(verifiedAmount) ||
-      verifiedAmount !== expectedPlan.amountSubunit ||
-      verifiedCurrency !== expectedPlan.currency
+      verifiedAmount !== expectedAmount ||
+      verifiedCurrency !== expectedCurrency
     ) {
       if (pendingTx) pendingTx.status = 'failed';
       try {
@@ -1713,14 +1895,15 @@ export function createApiApp(): express.Express {
     const baseMs = currentExpiryMs > nowMs ? currentExpiryMs : nowMs;
     const expiresIso = new Date(baseMs + expectedPlan.days * 24 * 60 * 60 * 1000).toISOString();
     const startedIso = currentExpiryMs > nowMs && currentSub?.started_at ? String(currentSub.started_at) : nowIso;
+    const recordedAmount = expectedCurrency === 'NGN' ? verifiedAmount / 100 : expectedPlan.priceUsd;
 
     const { error: upErr } = await sb.from('subscriptions').upsert(
       {
         user_id: verifiedUserId,
         plan_cadence: verifiedCadence,
         status: 'active',
-        amount: expectedPlan.priceUsd,
-        currency: expectedPlan.currency,
+        amount: recordedAmount,
+        currency: expectedCurrency,
         started_at: startedIso,
         renewal_date: expiresIso,
         updated_at: nowIso,
@@ -1743,8 +1926,8 @@ export function createApiApp(): express.Express {
         userId: verifiedUserId,
         email: cleanText(verifyData.customer?.email, 254),
         planCadence: verifiedCadence,
-        expectedAmount: expectedPlan.amountSubunit,
-        expectedCurrency: expectedPlan.currency,
+        expectedAmount,
+        expectedCurrency,
         status: 'verified',
         createdAt: nowIso,
         verifiedAt: nowIso,
@@ -1758,9 +1941,9 @@ export function createApiApp(): express.Express {
           user_id: verifiedUserId,
           email: cleanText(verifyData.customer?.email, 254),
           plan_cadence: verifiedCadence,
-          expected_amount: expectedPlan.amountSubunit,
+          expected_amount: expectedAmount,
           paid_amount: verifiedAmount,
-          currency: expectedPlan.currency,
+          currency: expectedCurrency,
           status: 'verified',
           verified_at: nowIso,
         },
@@ -1773,7 +1956,7 @@ export function createApiApp(): express.Express {
     appendAuditLog({
       type: 'subscription',
       userId: verifiedUserId,
-      detail: `Verified Paystack ${verifiedCadence} payment (${expectedPlan.priceUsd} USD, ref ${reference})`,
+      detail: `Verified Paystack ${verifiedCadence} payment (${recordedAmount} ${expectedCurrency}, ref ${reference})`,
       meta: verifiedCadence,
     });
 
@@ -3251,6 +3434,67 @@ export function createApiApp(): express.Express {
       console.error('B2B invite error:', err instanceof Error ? err.message : String(err));
       res.status(500).json({ error: 'Could not send invitation right now.' });
     }
+  });
+
+  // Admin-only NGN pricing management (editable by authenticated admins only)
+  app.get('/api/admin/pricing', requireAdminAuth, async (_req, res) => {
+    const { prices: ngnPrices, persistedToDb } = await loadServerNgnPrices();
+    res.json({
+      ngnPrices,
+      usdPrices: {
+        weekly: SERVER_PLAN_PRICING.weekly.priceUsd,
+        monthly: SERVER_PLAN_PRICING.monthly.priceUsd,
+        quarterly: SERVER_PLAN_PRICING.quarterly.priceUsd,
+        yearly: SERVER_PLAN_PRICING.yearly.priceUsd,
+      },
+      persistedToDb,
+    });
+  });
+
+  app.put('/api/admin/pricing', requireAdminAuth, async (req, res) => {
+    const raw = (req.body?.ngnPrices ?? req.body) as Record<string, unknown> | undefined;
+    if (!raw || typeof raw !== 'object') {
+      res.status(400).json({ error: 'Invalid pricing payload.' });
+      return;
+    }
+
+    const nextPrices: Record<PaidPlanCadence, number> = {
+      weekly: Number(raw.weekly),
+      monthly: Number(raw.monthly),
+      quarterly: Number(raw.quarterly),
+      yearly: Number(raw.yearly),
+    };
+
+    for (const cadence of ['weekly', 'monthly', 'quarterly', 'yearly'] as PaidPlanCadence[]) {
+      if (!isValidNgnPrice(nextPrices[cadence])) {
+        res.status(400).json({
+          error: `Please enter a whole Naira amount between ₦100 and ₦100,000,000 for the ${cadence} plan.`,
+        });
+        return;
+      }
+    }
+
+    const saved = await saveServerNgnPrices(nextPrices);
+    appendAuditLog({
+      type: 'subscription',
+      userId: 'admin',
+      detail: `Updated NGN plan prices (W: ₦${nextPrices.weekly.toLocaleString()}, M: ₦${nextPrices.monthly.toLocaleString()}, Q: ₦${nextPrices.quarterly.toLocaleString()}, Y: ₦${nextPrices.yearly.toLocaleString()})`,
+      meta: saved.persistedToDb ? 'supabase' : 'memory',
+    });
+
+    res.json({
+      ngnPrices: nextPrices,
+      usdPrices: {
+        weekly: SERVER_PLAN_PRICING.weekly.priceUsd,
+        monthly: SERVER_PLAN_PRICING.monthly.priceUsd,
+        quarterly: SERVER_PLAN_PRICING.quarterly.priceUsd,
+        yearly: SERVER_PLAN_PRICING.yearly.priceUsd,
+      },
+      persistedToDb: saved.persistedToDb,
+      warning: saved.persistedToDb
+        ? undefined
+        : 'Saved in server memory. Run docs/NGN_PRICING_SQL.sql in Supabase so changes persist across restarts.',
+    });
   });
 
   app.get('/api/admin/logs', requireAdminAuth, (_req, res) => {

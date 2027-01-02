@@ -1908,6 +1908,7 @@ export function WorkspaceShell({
           setUpgradeTargetPlan(null);
           onClearPendingPlan();
         }}
+        countryCode={profile.countryCode}
         wallet={wallet}
         creditLedger={creditLedger}
         subscription={subscription}

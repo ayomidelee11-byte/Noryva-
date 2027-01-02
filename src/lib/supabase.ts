@@ -478,17 +478,36 @@ export async function ensureUserProvisioned(
 
   let profile: UserProfile;
   if (existingProfile) {
+    let row = existingProfile;
+    if (!existingProfile.country_code && defaults?.countryCode) {
+      const derivedCurrency =
+        defaults.defaultCurrency || TAX_RULES[defaults.countryCode]?.currency || '';
+      const { data: updatedRow, error: updErr } = await supabase
+        .from('profiles')
+        .update({
+          country_code: defaults.countryCode,
+          default_currency: derivedCurrency || null,
+          user_type: defaults.userType || existingProfile.user_type || 'freelancer',
+        })
+        .eq('id', user.id)
+        .is('country_code', null)
+        .select('*')
+        .maybeSingle();
+      if (!updErr && updatedRow) {
+        row = updatedRow;
+      }
+    }
     profile = {
-      uid: existingProfile.id,
-      email: existingProfile.email,
-      displayName: existingProfile.display_name,
-      photoURL: existingProfile.photo_url || undefined,
-      countryCode: (existingProfile.country_code as CountryCode) || '',
-      defaultCurrency: (existingProfile.default_currency as CurrencyCode) || '',
-      userType: (existingProfile.user_type as UserType) || 'freelancer',
-      filingStatus: (existingProfile.filing_status as FilingStatus) || 'sole_proprietor',
-      createdAt: existingProfile.created_at,
-      updatedAt: existingProfile.updated_at,
+      uid: row.id,
+      email: row.email,
+      displayName: row.display_name,
+      photoURL: row.photo_url || undefined,
+      countryCode: (row.country_code as CountryCode) || '',
+      defaultCurrency: (row.default_currency as CurrencyCode) || '',
+      userType: (row.user_type as UserType) || 'freelancer',
+      filingStatus: (row.filing_status as FilingStatus) || 'sole_proprietor',
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
     };
   } else {
     // Fallback if trigger hasn't fired yet — leave country/currency unselected until chosen by user

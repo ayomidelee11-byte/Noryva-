@@ -381,11 +381,22 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 <li><strong className="text-[var(--text-primary)]">Yearly:</strong> $199 per year (3,000 AI questions per year, all supported countries, annual tax report, priority support).</li>
               </ul>
               <p>
+                All plan prices are listed in US dollars (USD). When your account country is set to{' '}
+                <strong className="text-[var(--text-primary)]">Nigeria</strong>, clicking a plan
+                shows a confirmation step displaying both the USD price and the Nigerian naira (NGN)
+                amount you will be charged on Paystack (currently ₦12,500 Weekly, ₦33,300 Monthly,
+                ₦82,000 Quarterly, and ₦276,700 Yearly). Noryva administrators may update NGN
+                pricing for future purchases; any updated price is shown on the confirmation screen
+                before you proceed to payment. Accounts set to all other countries are directed
+                straight to Paystack and charged in USD.
+              </p>
+              <p>
                 Payments are processed securely by{' '}
-                <strong className="text-[var(--text-primary)]">Paystack</strong>. A paid plan is
-                activated only after Noryva&apos;s server verifies the payment, amount, and currency
-                via Paystack webhooks. Plan limits and AI quotas are enforced on the server based on
-                your active subscription record.
+                <strong className="text-[var(--text-primary)]">Paystack</strong>. Noryva&apos;s
+                server determines the checkout amount and currency solely from your saved account
+                country and verifies the payment status, exact amount, and currency via Paystack
+                webhooks before activating any plan. Plan limits and AI quotas are enforced on the
+                server based on your active subscription record.
               </p>
               <p className="text-[var(--text-primary)]">
                 Plans do not auto-renew. When your plan expires, paid features are locked again

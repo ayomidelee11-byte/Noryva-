@@ -228,6 +228,13 @@ export const PLAN_PRICING: Record<
   },
 };
 
+export const DEFAULT_NGN_PLAN_PRICING: Record<PlanCadence, number> = {
+  weekly: 12500,
+  monthly: 33300,
+  quarterly: 82000,
+  yearly: 276700,
+};
+
 export const TRIAL_TOTAL_POINTS = 60;
 export const TRIAL_COST_PER_TRY = 20;
 export const TRIAL_TOTAL_TRIES = 3;

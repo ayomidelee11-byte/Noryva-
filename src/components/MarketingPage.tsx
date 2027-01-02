@@ -891,9 +891,6 @@ export function MarketingPage({
               <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
                 Compare plans
               </h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                All features listed on each plan are live today. Limits are enforced on the server.
-              </p>
             </div>
 
             <div className="noryva-card w-full max-w-full overflow-x-auto">
