@@ -38,7 +38,7 @@ interface TaxCentreViewProps {
   profile: UserProfile;
   income: IncomeTransaction[];
   expenses: ExpenseTransaction[];
-  taxEstimate: TaxCalculationResult;
+  taxEstimate: TaxCalculationResult | null;
   completeness: number;
   liveRules: TaxRuleMetadata[];
   savedAssessments: TaxAssessment[];
@@ -52,7 +52,7 @@ interface TaxCentreViewProps {
   onAddDeadlines: (items: Array<Omit<CalendarItem, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>) => Promise<void>;
   onRunTaxCalculation: () => Promise<boolean>;
   onOpenPlans: () => void;
-  onUpdateProfile: (patch: Partial<Pick<UserProfile, 'countryCode' | 'filingStatus'>>) => Promise<void>;
+  onUpdateProfile: (patch: Partial<Pick<UserProfile, 'countryCode' | 'filingStatus' | 'defaultCurrency'>>) => Promise<void>;
   onSaveAssessment: () => Promise<void>;
   onNavigate: (tab: 'income' | 'expenses') => void;
 }
@@ -98,14 +98,17 @@ export function TaxCentreView({
     }
   }, [isSubscribed]);
 
-  const activeRule = TAX_RULES[profile.countryCode] || TAX_RULES.US;
-  const serverRuleMeta = liveRules.find((r) => r.countryCode === profile.countryCode && r.status === 'active');
+  const activeRule = profile.countryCode ? TAX_RULES[profile.countryCode] || null : null;
+  const serverRuleMeta = profile.countryCode
+    ? liveRules.find((r) => r.countryCode === profile.countryCode && r.status === 'active')
+    : undefined;
 
   const needsReviewIncome = income.filter((i) => i.status === 'needs_review').length;
   const needsReviewExpenses = expenses.filter((e) => e.status === 'needs_review').length;
   const unreviewedDeductibility = expenses.filter((e) => e.deductibility === 'unreviewed').length;
 
   const handleRunCalculation = async () => {
+    if (!activeRule || !taxEstimate) return;
     setCalculating(true);
     setSavedNotice(null);
     try {
@@ -117,6 +120,7 @@ export function TaxCentreView({
   };
 
   const handleSave = async () => {
+    if (!taxEstimate) return;
     setSaving(true);
     setSavedNotice(null);
     try {
@@ -135,7 +139,9 @@ export function TaxCentreView({
             Multi-Jurisdiction Tax Centre
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-            {activeRule.countryName} · Tax Year {activeRule.taxYear} · Rule Version {serverRuleMeta?.ruleVersion || activeRule.ruleVersion}
+            {activeRule
+              ? `${activeRule.countryName} · Tax Year ${activeRule.taxYear} · Rule Version ${serverRuleMeta?.ruleVersion || activeRule.ruleVersion}`
+              : 'Select your country to load local tax rules and rates'}
           </p>
         </div>
 
@@ -166,7 +172,10 @@ export function TaxCentreView({
       <div className="noryva-card rounded-3xl px-5 py-3.5 flex items-start gap-3 text-xs text-[var(--text-secondary)]">
         <AlertTriangle className="w-4 h-4 text-[var(--text-primary)] shrink-0 mt-0.5" />
         <span>
-          <strong className="text-[var(--text-primary)]">Estimate only — not a government portal or legal filing.</strong> Figures below are deterministic illustrative estimates calculated from simplified schedule metadata ({serverRuleMeta?.ruleVersion || activeRule.ruleVersion}). Confirm final obligations with a qualified tax advisor.
+          <strong className="text-[var(--text-primary)]">Estimate only — not a government portal or legal filing.</strong>{' '}
+          {activeRule
+            ? `Figures below are deterministic illustrative estimates calculated from simplified schedule metadata (${serverRuleMeta?.ruleVersion || activeRule.ruleVersion}). Confirm final obligations with a qualified tax advisor.`
+            : 'Choose your country first so only that country\u2019s rules, currency, and schedules are applied.'}
         </span>
       </div>
 
@@ -232,9 +241,18 @@ export function TaxCentreView({
                 <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Country / Jurisdiction</span>
                 <select
                   value={profile.countryCode}
-                  onChange={(e) => onUpdateProfile({ countryCode: e.target.value as CountryCode })}
+                  onChange={(e) => {
+                    const nextCode = e.target.value as CountryCode | '';
+                    onUpdateProfile({
+                      countryCode: nextCode,
+                      ...(nextCode && !profile.defaultCurrency && TAX_RULES[nextCode]
+                        ? { defaultCurrency: TAX_RULES[nextCode].currency }
+                        : {}),
+                    });
+                  }}
                   className="w-full h-11 px-3 text-sm bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
                 >
+                  <option value="">Select your country</option>
                   {JURISDICTION_LIST.map((j) => (
                     <option key={j.countryCode} value={j.countryCode}>
                       {j.countryName} ({j.countryCode}) — {j.currency}
@@ -258,12 +276,19 @@ export function TaxCentreView({
               </label>
             </div>
 
-            <div className="rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] p-4 text-xs text-[var(--text-secondary)] space-y-1.5 max-w-2xl">
-              <p className="font-semibold text-[var(--text-primary)]">Active Rule Metadata</p>
-              <p>Reference Schedule: {activeRule.authorityName}</p>
-              <p>Rule Version: {serverRuleMeta?.ruleVersion || activeRule.ruleVersion} · Effective {serverRuleMeta?.effectiveDate || activeRule.effectiveDate}</p>
-              <p className="tabular-nums">Standard Allowance Applied: {formatCurrency(taxEstimate.standardAllowance, taxEstimate.currency)}</p>
-            </div>
+            {activeRule && taxEstimate ? (
+              <div className="rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] p-4 text-xs text-[var(--text-secondary)] space-y-1.5 max-w-2xl">
+                <p className="font-semibold text-[var(--text-primary)]">Active Rule Metadata</p>
+                <p>Reference Schedule: {activeRule.authorityName}</p>
+                <p>Rule Version: {serverRuleMeta?.ruleVersion || activeRule.ruleVersion} · Effective {serverRuleMeta?.effectiveDate || activeRule.effectiveDate}</p>
+                <p className="tabular-nums">Standard Allowance Applied: {formatCurrency(taxEstimate.standardAllowance, taxEstimate.currency)}</p>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] p-4 text-xs text-[var(--text-secondary)] max-w-2xl">
+                <p className="font-semibold text-[var(--text-primary)]">Select your country to continue</p>
+                <p className="mt-1">No country is preselected. Pick your jurisdiction above to see only its currency, tax authority, allowances, and rates.</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -273,7 +298,9 @@ export function TaxCentreView({
               <div>
                 <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">2. Declared Income Summary</h2>
                 <p className="text-sm text-[var(--text-secondary)] mt-1">
-                  Income is automatically aggregated and converted into {taxEstimate.currency} using reference FX rates.
+                  {taxEstimate
+                    ? `Income is automatically aggregated and converted into ${taxEstimate.currency} using reference FX rates.`
+                    : 'Select your country on Step 1 to aggregate income in your local currency.'}
                 </p>
               </div>
               <button
@@ -291,9 +318,11 @@ export function TaxCentreView({
                 <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-1">{income.length}</p>
               </div>
               <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
-                <p className="text-xs text-[var(--text-secondary)]">Declared Income ({taxEstimate.currency})</p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {taxEstimate ? `Declared Income (${taxEstimate.currency})` : 'Declared Income'}
+                </p>
                 <p className="font-display text-2xl font-bold text-[#10B981] tabular-nums mt-1">
-                  {formatCurrency(taxEstimate.declaredIncome, taxEstimate.currency)}
+                  {taxEstimate ? formatCurrency(taxEstimate.declaredIncome, taxEstimate.currency) : '—'}
                 </p>
               </div>
               <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
@@ -328,7 +357,7 @@ export function TaxCentreView({
               <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
                 <p className="text-xs text-[var(--text-secondary)]">Eligible Adjustments</p>
                 <p className="font-display text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-1">
-                  {formatCurrency(taxEstimate.eligibleAdjustments, taxEstimate.currency)}
+                  {taxEstimate ? formatCurrency(taxEstimate.eligibleAdjustments, taxEstimate.currency) : '—'}
                 </p>
               </div>
               <div className="p-4 rounded-xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
@@ -349,6 +378,24 @@ export function TaxCentreView({
 
         {step === 4 && (
           <div className="space-y-6">
+            {!activeRule || !taxEstimate ? (
+              <div className="p-6 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-center space-y-3">
+                <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                  Select your country first
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
+                  Choose your country before running a tax calculation. No free try is used until a calculation succeeds.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-full bg-[#CCFF33] hover:brightness-95 text-[#111418] cursor-pointer"
+                >
+                  Choose country on Step 1
+                </button>
+              </div>
+            ) : (
+              <>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">4. Illustrative Tax Estimate Breakdown</h2>
@@ -424,7 +471,7 @@ export function TaxCentreView({
                 </p>
                 <button
                   type="button"
-                  disabled={calculating}
+                  disabled={calculating || !activeRule}
                   onClick={handleRunCalculation}
                   className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-bold rounded-full bg-[#CCFF33] hover:brightness-95 disabled:opacity-60 text-[#111418] cursor-pointer"
                 >
@@ -499,6 +546,8 @@ export function TaxCentreView({
                 </ul>
               </>
             )}
+              </>
+            )}
           </div>
         )}
 
@@ -524,7 +573,9 @@ export function TaxCentreView({
               <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
-            <span className="text-xs text-[var(--text-secondary)]">Rule {taxEstimate.ruleVersion}</span>
+            <span className="text-xs text-[var(--text-secondary)]">
+              {taxEstimate ? `Rule ${taxEstimate.ruleVersion}` : 'No country selected'}
+            </span>
           )}
         </div>
       </div>
@@ -583,12 +634,14 @@ export function TaxCentreView({
               Tax Analysis Spreadsheet
             </h3>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Run a tax calculation on Step 4 (uses 1 free try · {TRIAL_COST_PER_TRY} pts) to unlock the live spreadsheet for this session.
+              {activeRule
+                ? `Run a tax calculation on Step 4 (uses 1 free try · ${TRIAL_COST_PER_TRY} pts) to unlock the live spreadsheet for this session.`
+                : 'Select your country on Step 1 first to unlock the spreadsheet.'}
             </p>
           </div>
           <button
             type="button"
-            disabled={calculating}
+            disabled={calculating || !activeRule}
             onClick={() => {
               setStep(4);
               handleRunCalculation();
@@ -610,10 +663,10 @@ export function TaxCentreView({
           <LazyTaxAnalysisSheet
             compactHeader
             complianceScore={completeness}
-            initialCountry={profile.countryCode}
-            initialCurrency={taxEstimate.currency}
+            initialCountry={profile.countryCode || null}
+            initialCurrency={taxEstimate?.currency || profile.defaultCurrency || undefined}
             initialRows={
-              income.length > 0
+              income.length > 0 && taxEstimate
                 ? income.slice(0, 12).map((inc) => ({
                     id: inc.id,
                     label: inc.source,

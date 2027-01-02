@@ -1,5 +1,5 @@
 {
-  "defaultCountry": "NG",
+  "defaultCountry": null,
   "indicativeNgnRates": {
     "NGN": 1,
     "GHS": 100,

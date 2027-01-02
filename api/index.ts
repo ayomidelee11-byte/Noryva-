@@ -112,9 +112,9 @@ const audioAi = process.env.GEMINI_API_KEY?.trim()
 
 const DEMO_VOICEOVER_SCRIPTS: Record<string, string> = {
   overview:
-    'Welcome to Noryva. From your command center, you can track revenue, operating expenses, and net cash flow in one clean view. Nigeria NGN is anchored as your primary currency, with instant switching to pounds, dollars, euros, and more.',
+    'Welcome to Noryva. From your command center, you can track revenue, operating expenses, and net cash flow in one clean view. Choose your home country and currency during setup, with instant switching to dollars, euros, pounds, naira, and more.',
   tax:
-    'Next, open the Tax Analysis grid. Nigeria loads first by default, aligned with the twenty twenty-six Nigeria Tax Act, complete with the eight hundred thousand naira zero-rate band, pension deductions, and capped rent relief. Switch countries anytime to model UK, Canada, China, or US estimates.',
+    'Next, open the Tax Analysis grid. Select your country and tax year first to load only that jurisdiction’s local rules, allowances, and progressive bands—across Canada, China, Ghana, Nigeria, the United Kingdom, and the United States.',
   exports:
     'When your numbers are ready, export them in the format your accountant or client prefers. Download Excel workbooks, CSV ledgers, clean PDF summaries, or shareable PNG snapshots—each tagged with your jurisdiction, currency, tax year, and estimate notice.',
   subscription:
@@ -259,7 +259,7 @@ interface ServerPlanEntitlement {
   allowedCountries: string[];
 }
 
-const SERVER_ALL_LIVE_COUNTRIES = ['NG', 'GH', 'US', 'GB', 'CA', 'CN', 'DE', 'KE', 'ZA'];
+const SERVER_ALL_LIVE_COUNTRIES = ['CA', 'CN', 'DE', 'GB', 'GH', 'KE', 'NG', 'US', 'ZA'];
 
 const SERVER_PLAN_ENTITLEMENTS: Record<ServerPlanTier, ServerPlanEntitlement> = {
   trial: {
@@ -275,7 +275,7 @@ const SERVER_PLAN_ENTITLEMENTS: Record<ServerPlanTier, ServerPlanEntitlement> = 
     exportPdf: true,
     exportCsv: false,
     exportPng: false,
-    allowedCountries: ['NG'],
+    allowedCountries: SERVER_ALL_LIVE_COUNTRIES,
   },
   weekly: {
     tier: 'weekly',
@@ -290,7 +290,7 @@ const SERVER_PLAN_ENTITLEMENTS: Record<ServerPlanTier, ServerPlanEntitlement> = 
     exportPdf: true,
     exportCsv: false,
     exportPng: false,
-    allowedCountries: ['NG'],
+    allowedCountries: SERVER_ALL_LIVE_COUNTRIES,
   },
   monthly: {
     tier: 'monthly',
@@ -305,7 +305,7 @@ const SERVER_PLAN_ENTITLEMENTS: Record<ServerPlanTier, ServerPlanEntitlement> = 
     exportPdf: true,
     exportCsv: true,
     exportPng: false,
-    allowedCountries: ['NG'],
+    allowedCountries: SERVER_ALL_LIVE_COUNTRIES,
   },
   quarterly: {
     tier: 'quarterly',
@@ -320,7 +320,7 @@ const SERVER_PLAN_ENTITLEMENTS: Record<ServerPlanTier, ServerPlanEntitlement> = 
     exportPdf: true,
     exportCsv: true,
     exportPng: true,
-    allowedCountries: ['NG', 'GH'],
+    allowedCountries: SERVER_ALL_LIVE_COUNTRIES,
   },
   yearly: {
     tier: 'yearly',
@@ -1041,12 +1041,12 @@ function mapSupabaseRuleRow(r: Record<string, unknown>): TaxRuleRecord {
   const statusVal = r.status === 'draft' || r.status === 'archived' ? r.status : 'active';
   return {
     id: String(r.id),
-    countryCode: String(r.country_code || 'NG'),
-    countryName: String(r.country_name || r.country_code || 'Nigeria'),
+    countryCode: String(r.country_code || ''),
+    countryName: String(r.country_name || r.country_code || 'Unassigned'),
     taxYear: Number(r.tax_year) || 2026,
     ruleVersion: String(r.rule_version || ''),
     effectiveDate: String(r.effective_date || '2026-01-01'),
-    currency: String(r.currency || 'NGN'),
+    currency: String(r.currency || ''),
     status: statusVal,
     updatedAt: String(r.updated_at || new Date().toISOString()),
   };
@@ -1102,8 +1102,8 @@ async function fetchAdminUsers(): Promise<AuditUserRecord[]> {
           userId: uid,
           email: String(p.email || ''),
           displayName: String(p.display_name || 'Workspace User'),
-          countryCode: String(p.country_code || 'NG'),
-          defaultCurrency: String(p.default_currency || 'NGN'),
+          countryCode: String(p.country_code || ''),
+          defaultCurrency: String(p.default_currency || ''),
           planStatus: isActive ? 'active' : 'trial',
           planCadence: isActive ? (s!.plan_cadence as AuditUserRecord['planCadence']) : null,
           creditsRemaining: w ? w.balance : 0,
@@ -1120,17 +1120,22 @@ async function fetchAdminUsers(): Promise<AuditUserRecord[]> {
 export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(
-    express.json({
-      limit: '1mb',
-      verify: (req, _res, buf) => {
-        const url = req.url || '';
-        if (url.startsWith('/api/paystack/webhook')) {
-          (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
-        }
-      },
-    })
-  );
+  const standardJsonParser = express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      const url = req.url || '';
+      if (url.startsWith('/api/paystack/webhook')) {
+        (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+      }
+    },
+  });
+  app.use((req, res, next) => {
+    if (req.path === '/api/statements/extract-pdf') {
+      next();
+      return;
+    }
+    standardJsonParser(req, res, next);
+  });
 
   // Noindex header for admin routes
   app.use((req, res, next) => {
@@ -1868,8 +1873,8 @@ export function createApiApp(): express.Express {
     const existing = directoryUsers.get(userId);
     const email = cleanText(req.body?.email, 254);
     const displayName = cleanText(req.body?.displayName, 120) || 'Workspace User';
-    const countryCode = cleanText(req.body?.countryCode, 2).toUpperCase() || 'NG';
-    const defaultCurrency = cleanText(req.body?.defaultCurrency, 3).toUpperCase() || 'NGN';
+    const countryCode = cleanText(req.body?.countryCode, 2).toUpperCase();
+    const defaultCurrency = cleanText(req.body?.defaultCurrency, 3).toUpperCase();
     const planStatus = req.body?.planStatus === 'active' ? 'active' : 'trial';
     const validCadences = new Set(['weekly', 'monthly', 'quarterly', 'yearly']);
     const planCadence =
@@ -2059,11 +2064,11 @@ export function createApiApp(): express.Express {
       }
 
       const context = req.body?.context && typeof req.body.context === 'object' ? req.body.context : {};
-      const countryCode = cleanText(context.countryCode, 2).toUpperCase() || 'NG';
-      const countryName = cleanText(context.countryName, 60) || countryCode;
+      const countryCode = cleanText(context.countryCode, 2).toUpperCase();
+      const countryName = cleanText(context.countryName, 60) || countryCode || 'Global';
       const taxYear = Number(context.taxYear) || 2026;
-      const ruleVersion = cleanText(context.ruleVersion, 40) || `${countryCode}-${taxYear}.1`;
-      const currency = cleanText(context.currency, 3).toUpperCase() || 'NGN';
+      const ruleVersion = cleanText(context.ruleVersion, 40) || (countryCode ? `${countryCode}-${taxYear}.1` : `GLOBAL-${taxYear}`);
+      const currency = cleanText(context.currency, 3).toUpperCase();
       const summary = context.summary && typeof context.summary === 'object' ? context.summary : {};
       const recordsUsedCount = Math.max(0, Math.min(10000, Number(context.recordsUsedCount) || 0));
       const history = Array.isArray(req.body?.history) ? req.body.history.slice(-8) : [];
@@ -2644,7 +2649,7 @@ export function createApiApp(): express.Express {
 
     const caller = await fetchAuthenticatedSupabaseUser(req).catch(() => null);
     const accountMode = req.body?.accountMode === 'business' ? 'business' : 'individual';
-    const countryCode = cleanText(req.body?.countryCode, 8).toUpperCase() || 'NG';
+    const countryCode = cleanText(req.body?.countryCode, 8).toUpperCase() || 'UNSET';
     const note = cleanText(req.body?.note, 400);
     const rawScopes = Array.isArray(req.body?.selectedScopes) ? req.body.selectedScopes : [];
     const allowedScopes = new Set(['income_summary', 'expense_ledger', 'receipt_vault', 'saved_assessments']);
@@ -2878,6 +2883,374 @@ export function createApiApp(): express.Express {
       meta: item.type,
     });
     res.json({ item });
+  });
+
+  // --------------------------------------------------------------------------
+  // Bank Statement AI Helpers (strictly opt-in, explicit consent required)
+  // --------------------------------------------------------------------------
+  const statementPdfJsonParser = express.json({ limit: '8mb' });
+
+  const redactStmtDigits = (text: string): string =>
+    text
+      .replace(/\b(?:\d[ -]?){13,19}\b/g, '[REDACTED-CARD]')
+      .replace(/\b\d{10,12}\b/g, '[REDACTED-ACCT]')
+      .replace(/\b(?:bvn|nin|pin|otp|cvv)\s*[:#=-]?\s*\d{3,12}\b/gi, '[REDACTED-ID]');
+
+  const allowedStmtClasses = new Set([
+    'taxable_income',
+    'own_transfer',
+    'loan',
+    'refund',
+    'capital',
+    'personal_gift',
+    'business_expense',
+    'personal_expense',
+    'loan_repayment',
+    'tax_payment',
+    'unclassified',
+  ]);
+
+  const extractJsonBlock = (raw: string): string => {
+    const trimmed = raw.trim();
+    const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenceMatch && fenceMatch[1]) return fenceMatch[1].trim();
+    return trimmed;
+  };
+
+  app.post('/api/statements/suggest-categories', async (req, res) => {
+    const caller = await fetchAuthenticatedSupabaseUser(req).catch(() => null);
+    if (!caller) {
+      res.status(401).json({ error: 'Please sign in to use AI category suggestions.' });
+      return;
+    }
+    if (req.body?.aiConsent !== true) {
+      res.status(400).json({
+        error: 'Explicit consent is required before sending statement descriptions to Google Gemini API.',
+      });
+      return;
+    }
+    if (!checkFeedbackRateLimit(`stmt_cat:${caller.userId}`)) {
+      res.status(429).json({
+        error: 'Too many AI suggestion requests. Please wait 15 minutes and try again.',
+      });
+      return;
+    }
+
+    const ai = getGenAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'AI suggestions are not configured on this server. Local rule-based suggestions are still active.',
+      });
+      return;
+    }
+
+    const rawRows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 60) : [];
+    if (rawRows.length === 0) {
+      res.status(400).json({ error: 'No rows provided for category suggestion.' });
+      return;
+    }
+
+    const currency = cleanText(req.body?.currency, 3).toUpperCase() || 'USD';
+    const sanitized = rawRows.map((r: Record<string, unknown>) => ({
+      id: cleanText(r?.id, 80),
+      description: redactStmtDigits(cleanText(r?.description, 200)),
+      moneyIn: Math.max(0, Number(r?.moneyIn) || 0),
+      moneyOut: Math.max(0, Number(r?.moneyOut) || 0),
+    })).filter((r: { id: string }) => Boolean(r.id));
+
+    try {
+      const prompt = [
+        `Classify each bank statement row (currency: ${currency}) for tax-tracking review.`,
+        'IMPORTANT: Not every credit is taxable income. Identify own transfers, loans/borrowings, refunds/reversals, capital injections, and personal gifts carefully.',
+        'Return ONLY a JSON array where each element has:',
+        '- id (exact string from input)',
+        '- classification (one of: taxable_income, own_transfer, loan, refund, capital, personal_gift, business_expense, personal_expense, loan_repayment, tax_payment, unclassified)',
+        '- category (concise label, max 4 words)',
+        '- deductibility (one of: deductible, non_deductible, unreviewed)',
+        '- reason (short phrase, max 12 words)',
+        'Rows:',
+        JSON.stringify(sanitized),
+      ].join('\n');
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        system_instruction:
+          'You are a careful bookkeeping classifier. Never echo sensitive IDs. Output strict JSON array only with no prose.',
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      });
+
+      const parsed = JSON.parse(extractJsonBlock(interaction.output_text || '[]'));
+      const list = Array.isArray(parsed) ? parsed : [];
+      const suggestions = list
+        .map((item: Record<string, unknown>) => {
+          const cls = cleanText(item?.classification, 32);
+          const ded = cleanText(item?.deductibility, 24);
+          return {
+            id: cleanText(item?.id, 80),
+            classification: allowedStmtClasses.has(cls) ? cls : 'unclassified',
+            category: cleanText(item?.category, 64) || 'Uncategorized',
+            deductibility:
+              ded === 'deductible' || ded === 'non_deductible' || ded === 'unreviewed'
+                ? ded
+                : 'unreviewed',
+            reason: cleanText(item?.reason, 160),
+          };
+        })
+        .filter((s: { id: string }) => Boolean(s.id));
+
+      res.json({ ok: true, provider: 'Google Gemini API', suggestions });
+    } catch (err) {
+      console.error('Statement AI suggestion error:', err instanceof Error ? err.message : String(err));
+      res.status(502).json({
+        error: 'Could not generate AI suggestions right now. Your local rule-based categories remain unchanged.',
+      });
+    }
+  });
+
+  app.post('/api/statements/extract-pdf', statementPdfJsonParser, async (req, res) => {
+    const caller = await fetchAuthenticatedSupabaseUser(req).catch(() => null);
+    if (!caller) {
+      res.status(401).json({ error: 'Please sign in to upload and extract PDF statements.' });
+      return;
+    }
+    if (req.body?.aiConsent !== true) {
+      res.status(400).json({
+        error: 'Explicit consent is required before sending your PDF statement to Google Gemini API.',
+      });
+      return;
+    }
+    if (!checkFeedbackRateLimit(`stmt_pdf:${caller.userId}`)) {
+      res.status(429).json({
+        error: 'Too many PDF extraction requests. Please wait 15 minutes and try again.',
+      });
+      return;
+    }
+
+    const ai = getGenAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'PDF extraction AI is not configured on this server. Please upload a CSV or Excel statement instead.',
+      });
+      return;
+    }
+
+    const mimeType = cleanText(req.body?.mimeType, 80).toLowerCase();
+    const fileBase64 = typeof req.body?.fileBase64 === 'string' ? req.body.fileBase64.trim() : '';
+    const currency = cleanText(req.body?.currency, 3).toUpperCase() || 'USD';
+    if (mimeType !== 'application/pdf' || !fileBase64) {
+      res.status(400).json({ error: 'Please provide a valid PDF file.' });
+      return;
+    }
+
+    const decodedBytes = Buffer.from(fileBase64, 'base64');
+    if (decodedBytes.length === 0 || decodedBytes.length > 5 * 1024 * 1024) {
+      res.status(400).json({ error: 'PDF file must be between 1 byte and 5 MB.' });
+      return;
+    }
+    // Check PDF magic header %PDF-
+    if (decodedBytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      res.status(400).json({ error: 'The uploaded file does not appear to be a valid PDF document.' });
+      return;
+    }
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: [
+          {
+            type: 'text',
+            text: [
+              `Extract every transaction row from this bank statement PDF (default currency: ${currency}).`,
+              'Do NOT include account numbers, BVNs, NINs, card numbers, balances, or headers.',
+              'Redact any 10+ digit account or ID numbers inside descriptions as [REDACTED-ACCT].',
+              'Return ONLY a JSON array of objects with exact fields:',
+              '- txDate: ISO YYYY-MM-DD string, or null if unreadable',
+              '- description: short transaction narration (max 180 chars)',
+              '- moneyIn: numeric credit amount >= 0 (0 if debit)',
+              '- moneyOut: numeric debit amount >= 0 (0 if credit)',
+              'Output max 250 rows. Return strictly JSON array only.',
+            ].join('\n'),
+          },
+          {
+            type: 'document',
+            data: fileBase64,
+            mime_type: 'application/pdf',
+          },
+        ],
+        system_instruction:
+          'You extract bank statement transactions accurately. Never invent rows or include account credentials, BVNs, or balances. Return strict JSON array only.',
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      });
+
+      const parsed = JSON.parse(extractJsonBlock(interaction.output_text || '[]'));
+      const list = Array.isArray(parsed) ? parsed.slice(0, 250) : [];
+      const rows = list.map((item: Record<string, unknown>) => {
+        const rawDate = cleanText(item?.txDate, 10);
+        return {
+          txDate: /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null,
+          description: redactStmtDigits(cleanText(item?.description, 240)) || '(Unreadable description)',
+          moneyIn: Math.max(0, Math.round((Number(item?.moneyIn) || 0) * 100) / 100),
+          moneyOut: Math.max(0, Math.round((Number(item?.moneyOut) || 0) * 100) / 100),
+        };
+      });
+
+      res.json({ ok: true, provider: 'Google Gemini API', rows });
+    } catch (err) {
+      console.error('Statement PDF extraction error:', err instanceof Error ? err.message : String(err));
+      res.status(502).json({
+        error: 'Could not extract rows from this PDF. Try exporting a CSV or Excel statement from your bank instead.',
+      });
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // B2B Workspace: Exact-match invite endpoint (never exposes business list)
+  // --------------------------------------------------------------------------
+  app.post('/api/b2b/invite', async (req, res) => {
+    const caller = await fetchAuthenticatedSupabaseUser(req).catch(() => null);
+    if (!caller) {
+      res.status(401).json({ error: 'Please sign in to invite another business.' });
+      return;
+    }
+    if (!checkFeedbackRateLimit(`b2b_inv:${caller.userId}`)) {
+      res.status(429).json({ error: 'Too many invitations sent. Please wait 15 minutes and try again.' });
+      return;
+    }
+
+    const requesterBusinessId = cleanText(req.body?.requesterBusinessId, 64);
+    const targetRaw = cleanText(req.body?.target, 160);
+    const inviteNote = cleanText(req.body?.note, 300);
+
+    if (
+      !requesterBusinessId ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requesterBusinessId) ||
+      !targetRaw
+    ) {
+      res.status(400).json({ error: 'Please provide a valid business ID and partner email or invite code.' });
+      return;
+    }
+
+    const sb = getSupabaseAdmin();
+    if (!sb) {
+      res.status(503).json({ error: 'B2B invitations are unavailable until Supabase server credentials are configured.' });
+      return;
+    }
+
+    try {
+      // Verify caller belongs to requesterBusinessId
+      const { data: membership, error: memErr } = await sb
+        .from('business_members')
+        .select('business_id')
+        .eq('business_id', requesterBusinessId)
+        .eq('user_id', caller.userId)
+        .maybeSingle();
+
+      if (memErr || !membership) {
+        res.status(403).json({ error: 'You are not an authorized member of the requesting business.' });
+        return;
+      }
+
+      const normalized = targetRaw.trim();
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
+      const { data: targetBiz, error: findErr } = isEmail
+        ? await sb
+            .from('businesses')
+            .select('id, legal_name, owner_deleted_at')
+            .ilike('contact_email', normalized.toLowerCase())
+            .limit(1)
+            .maybeSingle()
+        : await sb
+            .from('businesses')
+            .select('id, legal_name, owner_deleted_at')
+            .eq('invite_code', normalized.toUpperCase())
+            .limit(1)
+            .maybeSingle();
+
+      if (findErr) {
+        res.status(500).json({ error: 'Could not look up that business right now.' });
+        return;
+      }
+      if (!targetBiz) {
+        res.status(404).json({
+          error: 'No business matched that email or invite code. Ask your partner to create their B2B profile in Noryva first.',
+        });
+        return;
+      }
+      if (targetBiz.owner_deleted_at) {
+        res.status(410).json({ error: 'This business account has been deleted and can no longer receive invitations.' });
+        return;
+      }
+      if (targetBiz.id === requesterBusinessId) {
+        res.status(400).json({ error: 'You cannot invite your own business.' });
+        return;
+      }
+
+      // Check existing connection in either direction
+      const { data: existing } = await sb
+        .from('business_connections')
+        .select('id, status')
+        .or(
+          `and(requester_business_id.eq.${requesterBusinessId},recipient_business_id.eq.${targetBiz.id}),and(requester_business_id.eq.${targetBiz.id},recipient_business_id.eq.${requesterBusinessId})`
+        )
+        .limit(1)
+        .maybeSingle();
+
+      if (existing) {
+        if (existing.status === 'accepted' || existing.status === 'pending') {
+          res.status(409).json({
+            error:
+              existing.status === 'accepted'
+                ? 'You are already connected with this business.'
+                : 'An invitation is already pending between your businesses.',
+          });
+          return;
+        }
+
+        const { error: reconnErr } = await sb
+          .from('business_connections')
+          .update({
+            status: 'pending',
+            requested_by: caller.userId,
+            invite_note: inviteNote || null,
+          })
+          .eq('id', existing.id);
+
+        if (reconnErr) {
+          res.status(400).json({ error: reconnErr.message });
+          return;
+        }
+
+        res.status(200).json({
+          ok: true,
+          message: 'Reconnection invitation sent. Both businesses must accept before exchanging invoices again.',
+        });
+        return;
+      }
+
+      const { error: insErr } = await sb.from('business_connections').insert({
+        requester_business_id: requesterBusinessId,
+        recipient_business_id: targetBiz.id,
+        status: 'pending',
+        invite_note: inviteNote || null,
+        requested_by: caller.userId,
+      });
+
+      if (insErr) {
+        res.status(400).json({ error: insErr.message });
+        return;
+      }
+
+      res.status(201).json({
+        ok: true,
+        message: 'Invitation sent. Both businesses must accept before exchanging invoices.',
+      });
+    } catch (err) {
+      console.error('B2B invite error:', err instanceof Error ? err.message : String(err));
+      res.status(500).json({ error: 'Could not send invitation right now.' });
+    }
   });
 
   app.get('/api/admin/logs', requireAdminAuth, (_req, res) => {

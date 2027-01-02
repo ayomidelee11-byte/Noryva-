@@ -30,7 +30,7 @@ import {
 interface IncomeProps {
   userId: string;
   mode: 'income';
-  reportingCurrency: CurrencyCode;
+  reportingCurrency: CurrencyCode | '';
   items: IncomeTransaction[];
   onAdd: (data: Omit<IncomeTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   onUpdate: (id: string, data: Partial<Omit<IncomeTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>) => Promise<void>;
@@ -40,7 +40,7 @@ interface IncomeProps {
 interface ExpenseProps {
   userId: string;
   mode: 'expenses';
-  reportingCurrency: CurrencyCode;
+  reportingCurrency: CurrencyCode | '';
   items: ExpenseTransaction[];
   onAdd: (data: Omit<ExpenseTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   onUpdate: (id: string, data: Partial<Omit<ExpenseTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>) => Promise<void>;
@@ -49,7 +49,7 @@ interface ExpenseProps {
 
 interface TransactionDraft {
   amount: string;
-  currency: CurrencyCode;
+  currency: CurrencyCode | '';
   date: string;
   counterparty: string;
   category: string;
@@ -80,7 +80,7 @@ export function TransactionsView(props: TransactionsViewProps) {
 
   // Form state
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState<CurrencyCode>(props.reportingCurrency);
+  const [currency, setCurrency] = useState<CurrencyCode | ''>(props.reportingCurrency || '');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [counterparty, setCounterparty] = useState('');
   const [category, setCategory] = useState<string>(categories[0]);
@@ -141,7 +141,11 @@ export function TransactionsView(props: TransactionsViewProps) {
     const items = props.items as Array<IncomeTransaction | ExpenseTransaction>;
     const thisMonthTotal = items
       .filter((item) => item.date.startsWith(currentMonthKey))
-      .reduce((acc, item) => acc + convertCurrency(item.amount, item.currency, props.reportingCurrency), 0);
+      .reduce(
+        (acc, item) =>
+          acc + (props.reportingCurrency ? convertCurrency(item.amount, item.currency, props.reportingCurrency) : item.amount),
+        0
+      );
     const needsReview = items.filter((item) => item.status === 'needs_review').length;
     return {
       thisMonthTotal,
@@ -237,6 +241,10 @@ export function TransactionsView(props: TransactionsViewProps) {
     }
     if (!counterparty.trim()) {
       setFormError(isIncome ? 'Enter an income source.' : 'Enter a vendor or payee.');
+      return;
+    }
+    if (!currency) {
+      setFormError('Select a currency for this transaction.');
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -575,10 +583,12 @@ export function TransactionsView(props: TransactionsViewProps) {
                 <label className="block">
                   <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Currency</span>
                   <select
+                    required
                     value={currency}
-                    onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                    onChange={(e) => setCurrency(e.target.value as CurrencyCode | '')}
                     className="w-full h-10 px-3 text-sm bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
                   >
+                    <option value="">Select currency</option>
                     {CURRENCY_LIST.map((c) => (
                       <option key={c.code} value={c.code}>{c.code}</option>
                     ))}

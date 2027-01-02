@@ -11,8 +11,8 @@ import type { CountryCode, CurrencyCode } from '@/src/types';
 interface AskTaxExpertViewProps {
   uid: string;
   email: string;
-  countryCode: CountryCode;
-  currency: CurrencyCode;
+  countryCode: CountryCode | '';
+  currency: CurrencyCode | '';
   accountMode: AccountMode;
   incomeCount: number;
   expenseCount: number;
@@ -179,7 +179,7 @@ export function AskTaxExpertView({
             Notify me when partners launch
           </h2>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            Leave an optional note about the type of review you need (e.g., Nigeria PIT rent relief, small-company CIT, WHT, CGT, or upstream petroleum specialist).
+            Leave an optional note about the type of review you need (e.g., personal income reliefs, corporate tax exemptions, VAT/GST, withholding tax, or capital gains).
           </p>
 
           <label className="block">
@@ -191,7 +191,7 @@ export function AskTaxExpertView({
               maxLength={400}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Confirm whether my consulting agency qualifies for small-company CIT exemption."
+              placeholder="e.g. Confirm which deductions and filing dates apply to my income or business this year."
               className="w-full p-3 text-sm bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] resize-none"
             />
           </label>
@@ -207,7 +207,7 @@ export function AskTaxExpertView({
                 Early-access request saved
               </p>
               <p className="text-[var(--text-secondary)]">
-                We noted your interest for <strong className="text-[var(--text-primary)]">{accountMode}</strong> reviews in <strong className="text-[var(--text-primary)]">{countryCode}</strong>. No records were shared.
+                We noted your interest for <strong className="text-[var(--text-primary)]">{accountMode}</strong> reviews{countryCode ? <> in <strong className="text-[var(--text-primary)]">{countryCode}</strong></> : ''}. No records were shared.
               </p>
             </div>
           ) : (

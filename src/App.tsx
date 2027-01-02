@@ -144,7 +144,7 @@ function RouteFallback() {
 
 function NoryvaApp() {
   const [route, setRoute] = useState<RoutePath>(resolveRoute);
-  const [queryCountry, setQueryCountry] = useState<CalculatorCountryCode>(() => resolveJurisdictionFromQuery());
+  const [queryCountry, setQueryCountry] = useState<CalculatorCountryCode | null>(() => resolveJurisdictionFromQuery());
   const [authReady, setAuthReady] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -993,7 +993,7 @@ function NoryvaApp() {
     );
   }
 
-  // Public Marketing Homepage (/), plus /tax & /tax-calculator direct links (default NG)
+  // Public Marketing Homepage (/), plus /tax & /tax-calculator direct links (no country preselected)
   const isTaxRoute = route === '/tax' || route === '/tax-calculator';
   return (
     <MarketingPage

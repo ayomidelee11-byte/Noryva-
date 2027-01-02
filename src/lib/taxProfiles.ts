@@ -3,7 +3,7 @@ import type { CountryCode, CurrencyCode } from '@/src/types';
 
 export type CalculatorCountryCode = 'NG' | 'GH' | 'UK' | 'CA' | 'CN' | 'US';
 
-export const SUPPORTED_COUNTRY_ORDER: readonly CalculatorCountryCode[] = ['NG', 'GH', 'UK', 'CA', 'CN', 'US'] as const;
+export const SUPPORTED_COUNTRY_ORDER: readonly CalculatorCountryCode[] = ['CA', 'CN', 'GH', 'NG', 'UK', 'US'] as const;
 
 export interface ProfileBracket {
   min: number;
@@ -118,12 +118,12 @@ export interface CalculatorAdjustments {
   ukPensionAmount: number;
 }
 
-export const DEFAULT_CALCULATOR_COUNTRY: CalculatorCountryCode = 'NG';
+export const DEFAULT_CALCULATOR_COUNTRY: CalculatorCountryCode | null = null;
 
 const RAW_PROFILES = rawProfiles.profiles as TaxProfile[];
 
-export const TAX_PROFILES: TaxProfile[] = [...RAW_PROFILES].sort(
-  (a, b) => SUPPORTED_COUNTRY_ORDER.indexOf(a.code) - SUPPORTED_COUNTRY_ORDER.indexOf(b.code)
+export const TAX_PROFILES: TaxProfile[] = [...RAW_PROFILES].sort((a, b) =>
+  a.countryName.localeCompare(b.countryName)
 );
 
 export const TAX_PROFILES_BY_CODE: Record<CalculatorCountryCode, TaxProfile> = TAX_PROFILES.reduce(
@@ -136,19 +136,19 @@ export const TAX_PROFILES_BY_CODE: Record<CalculatorCountryCode, TaxProfile> = T
 
 export const INDICATIVE_NGN_RATES: Record<string, number> = rawProfiles.indicativeNgnRates;
 
-export function mapCountryToProfileCode(code?: CountryCode | string | null): CalculatorCountryCode {
-  if (!code) return 'NG';
+export function mapCountryToProfileCode(code?: CountryCode | string | null): CalculatorCountryCode | null {
+  if (!code) return null;
   const upper = code.trim().toUpperCase();
-  if (upper === 'NG' || upper === 'NIGERIA') return 'NG';
+  if (upper === 'CA' || upper === 'CANADA') return 'CA';
+  if (upper === 'CN' || upper === 'CHINA') return 'CN';
   if (upper === 'GH' || upper === 'GHANA') return 'GH';
-  if (upper === 'GB' || upper === 'UK') return 'UK';
-  if (upper === 'CA') return 'CA';
-  if (upper === 'CN') return 'CN';
-  if (upper === 'US' || upper === 'USA') return 'US';
-  return 'NG';
+  if (upper === 'NG' || upper === 'NIGERIA') return 'NG';
+  if (upper === 'GB' || upper === 'UK' || upper === 'UNITED KINGDOM') return 'UK';
+  if (upper === 'US' || upper === 'USA' || upper === 'UNITED STATES') return 'US';
+  return null;
 }
 
-export function resolveJurisdictionFromQuery(search?: string): CalculatorCountryCode {
+export function resolveJurisdictionFromQuery(search?: string): CalculatorCountryCode | null {
   const query = typeof search === 'string'
     ? search
     : typeof window !== 'undefined'

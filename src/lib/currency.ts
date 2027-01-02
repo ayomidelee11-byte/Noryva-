@@ -21,15 +21,23 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyMeta> = {
   AUD: { code: 'AUD', name: 'Australian Dollar', locale: 'en-AU', symbolFallback: 'A$', usdRate: 1.52 },
 };
 
-export const CURRENCY_LIST = Object.values(CURRENCIES);
+export const CURRENCY_LIST = Object.values(CURRENCIES).sort((a, b) => a.code.localeCompare(b.code));
 
 export function formatCurrency(
   amount: number,
-  currency: CurrencyCode = 'NGN',
+  currency?: CurrencyCode | '' | null,
   options?: { compact?: boolean; showDecimals?: boolean }
 ): string {
   const safeAmount = Number.isFinite(amount) ? amount : 0;
-  const meta = CURRENCIES[currency] || CURRENCIES.NGN;
+  if (!currency || !CURRENCIES[currency]) {
+    const showDecimals = options?.showDecimals ?? true;
+    return safeAmount.toLocaleString('en-US', {
+      notation: options?.compact ? 'compact' : 'standard',
+      minimumFractionDigits: options?.compact ? 0 : showDecimals ? 2 : 0,
+      maximumFractionDigits: options?.compact ? 1 : showDecimals ? 2 : 0,
+    });
+  }
+  const meta = CURRENCIES[currency];
   const showDecimals = options?.showDecimals ?? (currency === 'NGN' || currency === 'KES' ? false : true);
   try {
     let formatted = new Intl.NumberFormat(meta.locale, {

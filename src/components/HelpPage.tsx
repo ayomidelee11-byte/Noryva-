@@ -58,11 +58,11 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What is the difference between Individual and Business mode?',
-    a: 'Individual mode highlights personal income tax, rent relief (Nigeria), and personal filing dates. Business mode highlights Companies Income Tax (CIT), the 4% Development Levy small-company test, VAT, and business filing dates. You can switch anytime without losing records.',
+    a: 'Individual mode highlights personal income tax, eligible reliefs for your selected country, and personal filing dates. Business mode highlights corporate income tax, indirect tax (such as VAT/GST where supported), and business filing dates. You can switch anytime without losing records.',
   },
   {
-    q: 'Why are WHT, PAYE, CGT, and Petroleum taxes marked "Coming soon"?',
-    a: 'Noryva never publishes unverified tax calculators. Nigeria Phase 1 (PIT with Rent Relief, CIT with Development Levy, and VAT) is live against the Nigeria Tax Act 2025. Phase 2 (WHT, PAYE, CGT) shows verified reference notes while calculators await practitioner review, and Phase 3 (Petroleum / Hydrocarbon Tax) stays specialist-only.',
+    q: 'Why are some tax types marked "Coming soon"?',
+    a: 'Noryva never publishes unverified tax calculators or applies one country’s rules to another. Each country shows only its supported, verified calculators, while additional taxes such as withholding, payroll, capital gains, or specialist regimes stay marked "Coming soon" until verified.',
   },
   {
     q: 'Is "Ask a Tax Expert" live yet?',
@@ -78,7 +78,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Can I switch currencies without losing accuracy?',
-    a: 'Yes. Select USD, EUR, GBP, NGN, CAD, KES, ZAR, or AUD inside the Tax Analysis Grid or workspace overview. Figures use locale-aware ISO formatting with tabular numerals so columns never shift.',
+    a: 'Yes. Select AUD, CAD, CNY, EUR, GBP, GHS, KES, NGN, USD, or ZAR inside the Tax Analysis Grid or workspace overview. Figures use locale-aware ISO formatting with tabular numerals so columns never shift.',
   },
   {
     q: 'Why do some tools load only when opened?',

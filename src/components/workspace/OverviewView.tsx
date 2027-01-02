@@ -47,11 +47,11 @@ interface OverviewViewProps {
   profile: UserProfile;
   accountMode: AccountMode;
   calendarItems: CalendarItem[];
-  reportingCurrency: CurrencyCode;
+  reportingCurrency: CurrencyCode | '';
   onChangeCurrency: (currency: CurrencyCode) => void;
   income: IncomeTransaction[];
   expenses: ExpenseTransaction[];
-  taxEstimate: TaxCalculationResult;
+  taxEstimate: TaxCalculationResult | null;
   completeness: number;
   exportBusy: 'CSV' | 'PDF' | 'PNG' | null;
   onExportCsv: () => void;
@@ -120,19 +120,24 @@ export function OverviewView({
     return { item: next, diffDays, openCount: open.length };
   }, [calendarItems]);
 
+  const safeCurrency = reportingCurrency || '';
+  const hasCurrency = Boolean(safeCurrency);
+  const conv = (amount: number, from: CurrencyCode | '') =>
+    hasCurrency && from ? convertCurrency(amount, from, safeCurrency as CurrencyCode) : amount;
+
   const totalIncome = useMemo(
-    () => income.reduce((sum, i) => sum + convertCurrency(i.amount, i.currency, reportingCurrency), 0),
-    [income, reportingCurrency]
+    () => income.reduce((sum, i) => sum + conv(i.amount, i.currency), 0),
+    [income, safeCurrency, hasCurrency]
   );
 
   const totalExpenses = useMemo(
-    () => expenses.reduce((sum, e) => sum + convertCurrency(e.amount, e.currency, reportingCurrency), 0),
-    [expenses, reportingCurrency]
+    () => expenses.reduce((sum, e) => sum + conv(e.amount, e.currency), 0),
+    [expenses, safeCurrency, hasCurrency]
   );
 
   const estimatedTaxConverted = useMemo(
-    () => convertCurrency(taxEstimate.estimatedTax, taxEstimate.currency, reportingCurrency),
-    [taxEstimate, reportingCurrency]
+    () => (taxEstimate ? conv(taxEstimate.estimatedTax, taxEstimate.currency) : 0),
+    [taxEstimate, safeCurrency, hasCurrency]
   );
 
   const netPosition = totalIncome - totalExpenses - estimatedTaxConverted;
@@ -161,18 +166,18 @@ export function OverviewView({
     const map = new Map(buckets.map((b) => [b.key, b]));
     for (const item of income) {
       const b = map.get(item.date.slice(0, 7));
-      if (b) b.income += convertCurrency(item.amount, item.currency, reportingCurrency);
+      if (b) b.income += conv(item.amount, item.currency);
     }
     for (const item of expenses) {
       const b = map.get(item.date.slice(0, 7));
-      if (b) b.expenses += convertCurrency(item.amount, item.currency, reportingCurrency);
+      if (b) b.expenses += conv(item.amount, item.currency);
     }
     return buckets.map((b) => ({
       ...b,
       income: Math.round(b.income * 100) / 100,
       expenses: Math.round(b.expenses * 100) / 100,
     }));
-  }, [income, expenses, reportingCurrency, monthCount]);
+  }, [income, expenses, safeCurrency, hasCurrency, monthCount]);
 
   // Inline mini trend series for Income, Expenses, Estimated Tax cards
   const incomeTrendPoints = useMemo(() => {
@@ -186,10 +191,10 @@ export function OverviewView({
   }, [chartData]);
 
   const taxTrendPoints = useMemo(() => {
-    const rate = taxEstimate.effectiveRate / 100;
+    const rate = (taxEstimate?.effectiveRate ?? 0) / 100;
     const pts = chartData.map((b) => Math.max(0, b.income * rate));
     return pts.some((p) => p > 0) ? pts : [0, 0, 0, 0, 0, 0];
-  }, [chartData, taxEstimate.effectiveRate]);
+  }, [chartData, taxEstimate?.effectiveRate]);
 
   // Combined searchable recent transactions list
   const recentTransactions = useMemo(() => {
@@ -200,7 +205,7 @@ export function OverviewView({
         date: i.date,
         label: i.source || i.category || 'Income',
         category: i.category,
-        amount: convertCurrency(i.amount, i.currency, reportingCurrency),
+        amount: conv(i.amount, i.currency),
         status: i.status,
       })),
       ...expenses.map((e) => ({
@@ -209,7 +214,7 @@ export function OverviewView({
         date: e.date,
         label: e.vendor || e.category || 'Expense',
         category: e.category,
-        amount: convertCurrency(e.amount, e.currency, reportingCurrency),
+        amount: conv(e.amount, e.currency),
         status: e.status,
       })),
     ].sort((a, b) => b.date.localeCompare(a.date));
@@ -244,22 +249,24 @@ export function OverviewView({
     const monthlyNet = (totalIncome - totalExpenses - estimatedTaxConverted) / Math.max(1, monthCount);
     const revPoints = chartData.map((b) => Math.max(0, b.income - b.expenses));
     const safePoints = revPoints.length >= 2 ? revPoints : [0, 1];
-    const eff = taxEstimate.effectiveRate;
+    const eff = taxEstimate?.effectiveRate ?? 0;
     return [
       {
         id: 'ov-eff-rate',
         label: 'Effective Tax Rate',
-        value: `${eff.toFixed(1)}%`,
-        subtext: `${taxEstimate.countryName} · ${taxEstimate.ruleVersion}`,
-        deltaLabel: eff <= 18 ? 'Favorable' : eff <= 28 ? 'Review' : 'Elevated',
-        tone: eff <= 18 ? 'favorable' : eff <= 28 ? 'review' : 'adverse',
-        points: [eff * 0.9, eff * 0.96, eff * 1.04, eff * 0.98, eff],
+        value: taxEstimate ? `${eff.toFixed(1)}%` : '—',
+        subtext: taxEstimate
+          ? `${taxEstimate.countryName} · ${taxEstimate.ruleVersion}`
+          : 'Select your country to calculate',
+        deltaLabel: !taxEstimate ? 'Unset' : eff <= 18 ? 'Favorable' : eff <= 28 ? 'Review' : 'Elevated',
+        tone: !taxEstimate ? 'review' : eff <= 18 ? 'favorable' : eff <= 28 ? 'review' : 'adverse',
+        points: taxEstimate ? [eff * 0.9, eff * 0.96, eff * 1.04, eff * 0.98, eff] : [0, 0, 0, 0, 0],
       },
       {
         id: 'ov-monthly-cash',
         label: 'Monthly Cashflow Trend',
-        value: formatCurrency(monthlyNet, reportingCurrency, { compact: Math.abs(monthlyNet) >= 1_000_000 }),
-        subtext: `Avg. net / mo (${reportingCurrency})`,
+        value: formatCurrency(monthlyNet, safeCurrency, { compact: Math.abs(monthlyNet) >= 1_000_000 }),
+        subtext: safeCurrency ? `Avg. net / mo (${safeCurrency})` : 'Select currency in setup',
         deltaLabel: monthlyNet >= 0 ? 'Positive' : 'Drawdown',
         tone: monthlyNet >= 0 ? 'favorable' : 'adverse',
         points: safePoints,
@@ -267,10 +274,12 @@ export function OverviewView({
       {
         id: 'ov-tax-delta',
         label: 'Est. Tax Reserve',
-        value: formatCurrency(estimatedTaxConverted, reportingCurrency, { compact: Math.abs(estimatedTaxConverted) >= 1_000_000 }),
+        value: taxEstimate
+          ? formatCurrency(estimatedTaxConverted, safeCurrency, { compact: Math.abs(estimatedTaxConverted) >= 1_000_000 })
+          : '—',
         subtext: `${expenses.filter((e) => e.deductibility === 'deductible').length} deductible items`,
-        deltaLabel: estimatedTaxConverted > 0 ? 'Set Aside' : 'Clear',
-        tone: estimatedTaxConverted > 0 ? 'review' : 'favorable',
+        deltaLabel: !taxEstimate ? 'Unset' : estimatedTaxConverted > 0 ? 'Set Aside' : 'Clear',
+        tone: !taxEstimate ? 'review' : estimatedTaxConverted > 0 ? 'review' : 'favorable',
         points: [0.3, 0.45, 0.62, 0.78, 0.9, 1].map((w) => estimatedTaxConverted * w),
       },
       {
@@ -283,34 +292,38 @@ export function OverviewView({
         points: [Math.max(15, completeness - 24), Math.max(25, completeness - 16), Math.max(35, completeness - 9), Math.max(45, completeness - 3), completeness],
       },
     ];
-  }, [chartData, completeness, estimatedTaxConverted, expenses, monthCount, needsReviewCount, reportingCurrency, taxEstimate, totalExpenses, totalIncome]);
+  }, [chartData, completeness, estimatedTaxConverted, expenses, monthCount, needsReviewCount, safeCurrency, taxEstimate, totalExpenses, totalIncome]);
 
   const doughnutSegments = useMemo<DoughnutSegment[]>(() => {
     const net = Math.max(0, netPosition);
-    const ded = convertCurrency(taxEstimate.eligibleAdjustments + taxEstimate.standardAllowance, taxEstimate.currency, reportingCurrency);
+    const ded = taxEstimate
+      ? conv(taxEstimate.eligibleAdjustments + taxEstimate.standardAllowance, taxEstimate.currency)
+      : 0;
     return [
       { id: 'net', label: 'Net Position', value: net, color: '#CCFF33' },
-      { id: 'tax', label: activeProfileCode === 'NG' ? 'Est. PAYE / Tax' : 'Est. Tax', value: Math.max(0, estimatedTaxConverted), color: '#5B616E' },
+      { id: 'tax', label: 'Est. Tax', value: Math.max(0, estimatedTaxConverted), color: '#5B616E' },
       { id: 'exp', label: 'Operating Expenses', value: Math.max(0, totalExpenses), color: '#C4211D' },
       { id: 'relief', label: 'Allowances & Reliefs', value: Math.max(0, ded), color: '#111418' },
     ].filter((s) => s.value > 0);
-  }, [activeProfileCode, estimatedTaxConverted, netPosition, reportingCurrency, taxEstimate, totalExpenses]);
+  }, [estimatedTaxConverted, netPosition, safeCurrency, hasCurrency, taxEstimate, totalExpenses]);
 
   const funnelStages = useMemo<FunnelStage[]>(() => {
     const gross = Math.max(1, totalIncome);
     const afterExp = Math.max(0, totalIncome - totalExpenses);
-    const taxable = Math.max(0, convertCurrency(taxEstimate.taxableBasis, taxEstimate.currency, reportingCurrency));
+    const taxable = taxEstimate
+      ? Math.max(0, conv(taxEstimate.taxableBasis, taxEstimate.currency))
+      : afterExp;
     const tax = Math.max(0, estimatedTaxConverted);
     const net = Math.max(0, netPosition);
     const pct = (v: number) => Math.max(0, Math.min(100, (v / gross) * 100));
     return [
       { id: 'g', label: 'Total Income', value: totalIncome, retentionPct: 100, color: '#111418', subtext: `${income.length} logged inflows.` },
-      { id: 'e', label: 'After Logged Expenses', value: afterExp, retentionPct: pct(afterExp), color: '#374151', subtext: `${formatCurrency(totalExpenses, reportingCurrency)} spent.` },
-      { id: 'b', label: 'Taxable Base', value: taxable, retentionPct: pct(taxable), color: '#5B616E', subtext: 'After standard allowance & adjustments.' },
-      { id: 't', label: 'Estimated Tax', value: tax, retentionPct: pct(tax), color: '#C4211D', subtext: `${taxEstimate.effectiveRate.toFixed(1)}% effective rate.` },
+      { id: 'e', label: 'After Logged Expenses', value: afterExp, retentionPct: pct(afterExp), color: '#374151', subtext: `${formatCurrency(totalExpenses, safeCurrency)} spent.` },
+      { id: 'b', label: 'Taxable Base', value: taxable, retentionPct: pct(taxable), color: '#5B616E', subtext: taxEstimate ? 'After standard allowance & adjustments.' : 'Select your country to calculate taxable base.' },
+      { id: 't', label: 'Estimated Tax', value: tax, retentionPct: pct(tax), color: '#C4211D', subtext: taxEstimate ? `${taxEstimate.effectiveRate.toFixed(1)}% effective rate.` : 'Country not selected yet.' },
       { id: 'n', label: 'Net Cash Position', value: net, retentionPct: pct(net), color: '#CCFF33', subtext: 'Estimated retained cash.' },
     ];
-  }, [estimatedTaxConverted, income.length, netPosition, reportingCurrency, taxEstimate, totalExpenses, totalIncome]);
+  }, [estimatedTaxConverted, income.length, netPosition, safeCurrency, hasCurrency, taxEstimate, totalExpenses, totalIncome]);
 
   const monthlyColumns = useMemo<ColumnDatum[]>(
     () =>
@@ -325,15 +338,18 @@ export function OverviewView({
   );
 
   const countryColumns = useMemo<ColumnDatum[]>(
-    () => buildMultiCountryColumns(totalIncome, reportingCurrency, activeProfileCode, reportingCurrency),
-    [activeProfileCode, reportingCurrency, totalIncome]
+    () =>
+      hasCurrency
+        ? buildMultiCountryColumns(totalIncome, safeCurrency as CurrencyCode, activeProfileCode || '', safeCurrency as CurrencyCode)
+        : [],
+    [activeProfileCode, safeCurrency, hasCurrency, totalIncome]
   );
 
   const rankedExpenseBars = useMemo<RankedBarDatum[]>(() => {
     const map = new Map<string, number>();
     for (const e of expenses) {
       const cat = e.category || 'Uncategorized';
-      map.set(cat, (map.get(cat) ?? 0) + convertCurrency(e.amount, e.currency, reportingCurrency));
+      map.set(cat, (map.get(cat) ?? 0) + conv(e.amount, e.currency));
     }
     return [...map.entries()]
       .sort((a, b) => b[1] - a[1])
@@ -342,9 +358,9 @@ export function OverviewView({
         id: cat,
         label: cat,
         value: Math.round(value * 100) / 100,
-        highlight: activeProfileCode === 'NG' && i === 0,
+        highlight: i === 0,
       }));
-  }, [activeProfileCode, expenses, reportingCurrency]);
+  }, [expenses, safeCurrency, hasCurrency]);
 
   const overviewLineSeries = useMemo<Record<LineTimeframe, LineDatum[]>>(() => {
     const buildCumulative = (buckets: Array<{ label: string; income: number; expenses: number }>) => {
@@ -377,11 +393,11 @@ export function OverviewView({
       const m = new Map(arr.map((b) => [b.key, b]));
       for (const inc of income) {
         const b = m.get(inc.date.slice(0, 10));
-        if (b) b.income += convertCurrency(inc.amount, inc.currency, reportingCurrency);
+        if (b) b.income += conv(inc.amount, inc.currency);
       }
       for (const exp of expenses) {
         const b = m.get(exp.date.slice(0, 10));
-        if (b) b.expenses += convertCurrency(exp.amount, exp.currency, reportingCurrency);
+        if (b) b.expenses += conv(exp.amount, exp.currency);
       }
       return arr;
     };
@@ -396,11 +412,11 @@ export function OverviewView({
       const m = new Map(arr.map((b) => [b.key, b]));
       for (const inc of income) {
         const b = m.get(inc.date.slice(0, 7));
-        if (b) b.income += convertCurrency(inc.amount, inc.currency, reportingCurrency);
+        if (b) b.income += conv(inc.amount, inc.currency);
       }
       for (const exp of expenses) {
         const b = m.get(exp.date.slice(0, 7));
-        if (b) b.expenses += convertCurrency(exp.amount, exp.currency, reportingCurrency);
+        if (b) b.expenses += conv(exp.amount, exp.currency);
       }
       return arr;
     };
@@ -464,7 +480,9 @@ export function OverviewView({
             Welcome back, {firstName}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-            {accountMode === 'business' ? 'Business' : 'Individual'} · {taxEstimate.countryName} · Tax Year {taxEstimate.taxYear} · Rule {taxEstimate.ruleVersion}
+            {taxEstimate
+              ? `${accountMode === 'business' ? 'Business' : 'Individual'} · ${taxEstimate.countryName} · Tax Year ${taxEstimate.taxYear} · Rule ${taxEstimate.ruleVersion}`
+              : 'Select your country & currency in Guided setup to activate local tax rules'}
           </p>
         </div>
 
@@ -516,10 +534,13 @@ export function OverviewView({
 
           <select
             value={reportingCurrency}
-            onChange={(e) => onChangeCurrency(e.target.value as CurrencyCode)}
+            onChange={(e) => {
+              if (e.target.value) onChangeCurrency(e.target.value as CurrencyCode);
+            }}
             aria-label="Reporting currency"
             className="h-9 px-3.5 text-xs font-bold bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-full text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
           >
+            <option value="">Currency</option>
             {CURRENCY_LIST.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.code}
@@ -730,10 +751,14 @@ export function OverviewView({
                 </span>
               </div>
               <p className="font-display text-2xl font-extrabold text-[var(--text-primary)] tabular-nums mt-2 truncate">
-                <CountUpNumber
-                  value={estimatedTaxConverted}
-                  format={(n) => formatCurrency(n, reportingCurrency, { compact: Math.abs(estimatedTaxConverted) >= 100_000_000 })}
-                />
+                {taxEstimate ? (
+                  <CountUpNumber
+                    value={estimatedTaxConverted}
+                    format={(n) => formatCurrency(n, safeCurrency, { compact: Math.abs(estimatedTaxConverted) >= 100_000_000 })}
+                  />
+                ) : (
+                  '—'
+                )}
               </p>
             </div>
             <svg width="72" height="28" viewBox="0 0 72 28" aria-hidden="true" className="shrink-0 mt-1">
@@ -748,7 +773,9 @@ export function OverviewView({
             </svg>
           </div>
           <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-            {taxEstimate.effectiveRate.toFixed(1)}% effective · {taxEstimate.ruleVersion}
+            {taxEstimate
+              ? `${taxEstimate.effectiveRate.toFixed(1)}% effective · ${taxEstimate.ruleVersion}`
+              : 'Select your country first'}
           </p>
         </div>
 
@@ -783,9 +810,13 @@ export function OverviewView({
           {/* Cash Flow Chart with 7D, 30D, 12M (+ existing filters) & Tooltips */}
           <CashflowLineChart
             title="Cash Flow & Tax Accrued"
-            subtitle={`Interactive trend in ${reportingCurrency} — hover anywhere for exact figures`}
+            subtitle={
+              safeCurrency
+                ? `Interactive trend in ${safeCurrency} — hover anywhere for exact figures`
+                : 'Select your currency in Guided setup — hover anywhere for exact figures'
+            }
             seriesByTimeframe={overviewLineSeries}
-            currency={reportingCurrency}
+            currency={safeCurrency}
             primaryLabel="Cumulative Net Cash"
             secondaryLabel="Cumulative Tax Accrued"
             strokeColor="#111418"
@@ -798,16 +829,20 @@ export function OverviewView({
             title={columnMode === 'monthly' ? 'Income vs Expenses' : 'Multi-Country Tax Estimate'}
             subtitle={
               columnMode === 'monthly'
-                ? `Monthly cash flow in ${reportingCurrency} (reference FX applied)`
-                : `NG primary vs UK, CA, CN & US at equivalent gross income (${reportingCurrency})`
+                ? safeCurrency
+                  ? `Monthly cash flow in ${safeCurrency} (reference FX applied)`
+                  : 'Select your currency in Guided setup'
+                : safeCurrency
+                  ? `Supported countries at equivalent gross income (${safeCurrency})`
+                  : 'Select your currency in Guided setup to compare countries'
             }
             data={columnMode === 'monthly' ? monthlyColumns : countryColumns}
-            currency={reportingCurrency}
+            currency={safeCurrency}
             primaryLabel={columnMode === 'monthly' ? 'Income' : 'Estimated Tax'}
             secondaryLabel={columnMode === 'monthly' ? 'Expenses' : 'Net Take-Home'}
             modeOptions={[
               { key: 'monthly', label: 'Monthly' },
-              { key: 'countries', label: 'NG vs Global' },
+              { key: 'countries', label: 'All Countries' },
             ]}
             activeMode={columnMode}
             onModeChange={(k) => setColumnMode(k as ColumnMode)}

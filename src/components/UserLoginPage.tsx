@@ -62,9 +62,10 @@ export function UserLoginPage({
   const [email, setEmail] = useState(pendingVerifyEmail || initialEmail || '');
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
-  const [countryCode, setCountryCode] = useState<CountryCode>('NG');
-  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>('NGN');
+  const [countryCode, setCountryCode] = useState<CountryCode | ''>('');
+  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode | ''>('');
   const [userType, setUserType] = useState<UserType>('freelancer');
+  const [localError, setLocalError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -117,6 +118,13 @@ export function UserLoginPage({
     }
 
     if (!email.trim() || !password) return;
+    setLocalError(null);
+    if (mode === 'signup') {
+      if (!countryCode || !defaultCurrency) {
+        setLocalError('Please select your country and currency to continue.');
+        return;
+      }
+    }
     setLoading(true);
     try {
       if (mode === 'signin') {
@@ -124,8 +132,8 @@ export function UserLoginPage({
       } else {
         const needsConfirm = await onSignUpEmail(email, password, {
           displayName,
-          countryCode,
-          defaultCurrency,
+          countryCode: countryCode as CountryCode,
+          defaultCurrency: defaultCurrency as CurrencyCode,
           userType,
         });
         if (needsConfirm) {
@@ -386,7 +394,7 @@ export function UserLoginPage({
                       required
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="Adaobi Okonkwo"
+                      placeholder="Your full name"
                       className="w-full h-10 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
                     />
                   </label>
@@ -437,15 +445,20 @@ export function UserLoginPage({
                       <label className="block">
                         <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Country</span>
                         <select
+                          required
                           value={countryCode}
                           onChange={(e) => {
-                            const next = e.target.value as CountryCode;
+                            const next = e.target.value as CountryCode | '';
                             setCountryCode(next);
-                            const found = JURISDICTION_LIST.find((j) => j.countryCode === next);
-                            if (found) setDefaultCurrency(found.currency);
+                            setLocalError(null);
+                            if (next) {
+                              const found = JURISDICTION_LIST.find((j) => j.countryCode === next);
+                              if (found) setDefaultCurrency(found.currency);
+                            }
                           }}
                           className="w-full h-10 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
                         >
+                          <option value="">Select your country</option>
                           {JURISDICTION_LIST.map((j) => (
                             <option key={j.countryCode} value={j.countryCode}>{j.countryName}</option>
                           ))}
@@ -455,10 +468,15 @@ export function UserLoginPage({
                       <label className="block">
                         <span className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Currency</span>
                         <select
+                          required
                           value={defaultCurrency}
-                          onChange={(e) => setDefaultCurrency(e.target.value as CurrencyCode)}
+                          onChange={(e) => {
+                            setDefaultCurrency(e.target.value as CurrencyCode | '');
+                            setLocalError(null);
+                          }}
                           className="w-full h-10 px-3 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent-cobalt)]"
                         >
+                          <option value="">Select currency</option>
                           {CURRENCY_LIST.map((c) => (
                             <option key={c.code} value={c.code}>{c.code}</option>
                           ))}
@@ -488,9 +506,9 @@ export function UserLoginPage({
                   </div>
                 )}
 
-                {error && (
+                {(localError || error) && (
                   <div className="p-3 text-xs font-medium text-[var(--accent-danger)] bg-[var(--accent-danger-soft)] rounded-2xl">
-                    {error}
+                    {localError || error}
                   </div>
                 )}
 

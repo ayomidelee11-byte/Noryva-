@@ -2,9 +2,11 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Building2,
   CalendarClock,
   ChevronDown,
   Coins,
+  FileSpreadsheet,
   FolderArchive,
   Globe2,
   HelpCircle,
@@ -108,8 +110,10 @@ const LazyReceiptVaultView = lazy(() => import('@/src/components/workspace/Recei
 const LazyAskTaxExpertView = lazy(() => import('@/src/components/workspace/AskTaxExpertView'));
 const LazyGuidedSetupModal = lazy(() => import('@/src/components/workspace/GuidedSetupModal'));
 const LazyProfileSettingsView = lazy(() => import('@/src/components/workspace/ProfileSettingsView'));
+const LazyBankStatementsView = lazy(() => import('@/src/components/workspace/BankStatementsView'));
+const LazyB2BWorkspaceView = lazy(() => import('@/src/components/workspace/B2BWorkspaceView'));
 
-export type WorkspaceTab = 'overview' | 'income' | 'expenses' | 'tax' | 'receipts' | 'reports' | 'expert' | 'profile';
+export type WorkspaceTab = 'overview' | 'income' | 'expenses' | 'statements' | 'b2b' | 'tax' | 'receipts' | 'reports' | 'expert' | 'profile';
 
 interface WorkspaceShellProps {
   profile: UserProfile;
@@ -226,15 +230,15 @@ export function WorkspaceShell({
         setTaxPrefs(loadedPrefs);
         setReceipts(vault.records);
         setReceiptStorageReady(vault.storageReady);
-        if (!loadedPrefs.guidedSetupCompleted) {
+        if (!loadedPrefs.guidedSetupCompleted || !profile.countryCode || !profile.defaultCurrency) {
           try {
             const seenKey = `noryva-setup-prompted:${profile.uid}`;
-            if (!window.sessionStorage.getItem(seenKey)) {
+            if (!window.sessionStorage.getItem(seenKey) || !profile.countryCode || !profile.defaultCurrency) {
               window.sessionStorage.setItem(seenKey, '1');
               setGuidedSetupOpen(true);
             }
           } catch {
-            // Ignore sessionStorage restrictions
+            setGuidedSetupOpen(true);
           }
         }
         // Hydrate authoritative per-account trial balance from the server
@@ -363,11 +367,14 @@ export function WorkspaceShell({
   const trialExhausted = !isSubscribed && triesLeft === 0;
   const trialHeaderLabel = `${triesLeft} of ${TRIAL_TOTAL_TRIES} free ${triesLeft === 1 ? 'try' : 'tries'} left (${wallet.balance} points)`;
 
-  // Tax calculations in jurisdiction currency
-  const activeRule = TAX_RULES[profile.countryCode] || TAX_RULES.US;
-  const serverRuleMeta = liveRules.find((r) => r.countryCode === profile.countryCode && r.status === 'active');
+  // Tax calculations in jurisdiction currency (strictly scoped to selected country)
+  const activeRule = profile.countryCode ? TAX_RULES[profile.countryCode] || null : null;
+  const serverRuleMeta = profile.countryCode
+    ? liveRules.find((r) => r.countryCode === profile.countryCode && r.status === 'active')
+    : undefined;
 
   const taxEstimate = useMemo(() => {
+    if (!activeRule || !profile.countryCode) return null;
     const declaredIncome = income.reduce(
       (sum, i) => sum + convertCurrency(i.amount, i.currency, activeRule.currency),
       0
@@ -382,7 +389,7 @@ export function WorkspaceShell({
       eligibleAdjustments,
       overrideRuleVersion: serverRuleMeta?.ruleVersion,
     });
-  }, [income, expenses, profile.countryCode, profile.filingStatus, activeRule.currency, serverRuleMeta?.ruleVersion]);
+  }, [income, expenses, profile.countryCode, profile.filingStatus, activeRule, serverRuleMeta?.ruleVersion]);
 
   const completeness = useMemo(() => {
     const needsReviewCount =
@@ -457,8 +464,9 @@ export function WorkspaceShell({
   // Only completed tax calculations consume 1 free try (20 points), enforced on the server.
   // Viewing pages, saving records, and failed calculations never consume points.
   const handleRunTaxCalculation = async (): Promise<boolean> => {
-    if (!Number.isFinite(taxEstimate.estimatedTax)) {
-      showToast('Tax calculation failed. No free try was used.');
+    if (!profile.countryCode || !taxEstimate || !Number.isFinite(taxEstimate.estimatedTax)) {
+      showToast('Select your country first. No free try was used.');
+      setGuidedSetupOpen(true);
       return false;
     }
     if (isSubscribed) {
@@ -572,6 +580,11 @@ export function WorkspaceShell({
   };
 
   const handleExportPdf = async () => {
+    if (!profile.defaultCurrency || !taxEstimate) {
+      showToast('Select your country and currency in Guided setup before exporting PDF.');
+      setGuidedSetupOpen(true);
+      return;
+    }
     const serverAllowed = await checkServerEntitlement('export_pdf');
     if (!serverAllowed) return;
     setExportBusy('PDF');
@@ -605,6 +618,11 @@ export function WorkspaceShell({
   };
 
   const handleExportQuarterlyReport = async (year: number, quarter: 1 | 2 | 3 | 4) => {
+    if (!activeRule || !profile.countryCode || !profile.defaultCurrency) {
+      showToast('Select your country and currency in Guided setup before exporting reports.');
+      setGuidedSetupOpen(true);
+      return;
+    }
     const serverAllowed = await checkServerEntitlement('quarterly_report');
     if (!serverAllowed) return;
     setExportBusy('QUARTERLY');
@@ -670,6 +688,11 @@ export function WorkspaceShell({
   };
 
   const handleExportAnnualReport = async (year: number) => {
+    if (!activeRule || !profile.countryCode || !profile.defaultCurrency) {
+      showToast('Select your country and currency in Guided setup before exporting reports.');
+      setGuidedSetupOpen(true);
+      return;
+    }
     const serverAllowed = await checkServerEntitlement('annual_report');
     if (!serverAllowed) return;
     setExportBusy('ANNUAL');
@@ -748,6 +771,11 @@ export function WorkspaceShell({
   };
 
   const handleExportTaxReadyPack = async (year: number) => {
+    if (!activeRule || !profile.countryCode || !profile.defaultCurrency) {
+      showToast('Select your country and currency in Guided setup before exporting your Tax-Ready Pack.');
+      setGuidedSetupOpen(true);
+      return;
+    }
     setExportBusy('PACK');
     try {
       const rc = profile.defaultCurrency;
@@ -863,6 +891,11 @@ export function WorkspaceShell({
   };
 
   const handleSeedStatutoryDeadlines = async () => {
+    if (!profile.countryCode) {
+      showToast('Select your country in Guided setup or Settings to load statutory deadlines.');
+      setGuidedSetupOpen(true);
+      return;
+    }
     const deadlines = getStatutoryDeadlinesForCountry(profile.countryCode, taxPrefs.accountMode);
     await handleAddDeadlinesBatch(
       deadlines.map((d) => ({
@@ -891,18 +924,14 @@ export function WorkspaceShell({
       patch.countryCode = result.countryCode;
     }
     await handleUpdateProfile(patch);
-    if (result.seedDeadlines) {
-      const targetCountry =
-        result.countryCode === profile.countryCode || result.countryCode === 'NG' || isSubscribed
-          ? result.countryCode
-          : profile.countryCode;
-      const deadlines = getStatutoryDeadlinesForCountry(targetCountry, result.prefs.accountMode);
+    if (result.seedDeadlines && result.countryCode) {
+      const deadlines = getStatutoryDeadlinesForCountry(result.countryCode, result.prefs.accountMode);
       await handleAddDeadlinesBatch(
         deadlines.map((d) => ({
           title: d.title,
           dueDate: d.dueDate,
           category: d.category,
-          countryCode: targetCountry,
+          countryCode: result.countryCode,
           completed: false,
         }))
       );
@@ -948,7 +977,7 @@ export function WorkspaceShell({
   const handleUpdateProfile = async (
     patch: Partial<Pick<UserProfile, 'displayName' | 'countryCode' | 'defaultCurrency' | 'userType' | 'filingStatus'>>
   ) => {
-    if (patch.countryCode && patch.countryCode !== profile.countryCode && patch.countryCode !== 'NG') {
+    if (patch.countryCode && patch.countryCode !== profile.countryCode) {
       const allowed = await checkServerEntitlement(`country:${patch.countryCode}`, patch.countryCode);
       if (!allowed) return;
     }
@@ -957,6 +986,11 @@ export function WorkspaceShell({
   };
 
   const handleLoadSampleData = async () => {
+    if (!profile.countryCode || !profile.defaultCurrency) {
+      showToast('Select your country and currency in Guided setup first.');
+      setGuidedSetupOpen(true);
+      return;
+    }
     await seedSampleFinancialWorkspace(profile.uid, profile.defaultCurrency, profile.countryCode);
     const refreshed = await loadWorkspaceData(profile.uid);
     setIncome(refreshed.income);
@@ -967,6 +1001,10 @@ export function WorkspaceShell({
 
   // Saving records never uses free trial points
   const handleSaveAssessment = async () => {
+    if (!taxEstimate) {
+      showToast('Select your country first before saving an assessment.');
+      return;
+    }
     const saved = await saveTaxAssessmentDoc(profile.uid, {
       countryCode: taxEstimate.countryCode,
       taxYear: taxEstimate.taxYear,
@@ -996,9 +1034,10 @@ export function WorkspaceShell({
     }
 
     const rc = profile.defaultCurrency;
-    const totalIncome = income.reduce((s, i) => s + convertCurrency(i.amount, i.currency, rc), 0);
-    const totalExpenses = expenses.reduce((s, e) => s + convertCurrency(e.amount, e.currency, rc), 0);
-    const estTax = convertCurrency(taxEstimate.estimatedTax, taxEstimate.currency, rc);
+    const convOrRaw = (amount: number, from: CurrencyCode) => (rc ? convertCurrency(amount, from, rc) : amount);
+    const totalIncome = income.reduce((s, i) => s + convOrRaw(i.amount, i.currency), 0);
+    const totalExpenses = expenses.reduce((s, e) => s + convOrRaw(e.amount, e.currency), 0);
+    const estTax = taxEstimate ? convOrRaw(taxEstimate.estimatedTax, taxEstimate.currency) : 0;
     const needsReviewCount =
       income.filter((i) => i.status === 'needs_review').length +
       expenses.filter((e) => e.status === 'needs_review').length;
@@ -1006,12 +1045,12 @@ export function WorkspaceShell({
     const topCats = (arr: Array<{ category: string; amount: number; currency: CurrencyCode }>) => {
       const m = new Map<string, number>();
       for (const x of arr) {
-        m.set(x.category, (m.get(x.category) || 0) + convertCurrency(x.amount, x.currency, rc));
+        m.set(x.category, (m.get(x.category) || 0) + convOrRaw(x.amount, x.currency));
       }
       return Array.from(m.entries())
         .sort((a, b) => b[1] - a[1])
         .slice(0, 3)
-        .map(([k, v]) => `${k}: ${Math.round(v)} ${rc}`)
+        .map(([k, v]) => (rc ? `${k}: ${Math.round(v)} ${rc}` : `${k}: ${Math.round(v)}`))
         .join(', ');
     };
 
@@ -1024,22 +1063,22 @@ export function WorkspaceShell({
         question,
         history: aiMessages.slice(-6).map((m) => ({ role: m.role, content: m.content })),
         context: {
-          countryCode: taxEstimate.countryCode,
-          countryName: taxEstimate.countryName,
-          taxYear: taxEstimate.taxYear,
-          ruleVersion: taxEstimate.ruleVersion,
-          currency: rc,
+          countryCode: taxEstimate?.countryCode || '',
+          countryName: taxEstimate?.countryName || 'Not selected',
+          taxYear: taxEstimate?.taxYear || new Date().getFullYear(),
+          ruleVersion: taxEstimate?.ruleVersion || 'Unselected',
+          currency: rc || '',
           recordsUsedCount: income.length + expenses.length,
           summary: {
             totalIncome: Math.round(totalIncome * 100) / 100,
             totalExpenses: Math.round(totalExpenses * 100) / 100,
             netPosition: Math.round((totalIncome - totalExpenses - estTax) * 100) / 100,
             needsReviewCount,
-            declaredIncome: Math.round(convertCurrency(taxEstimate.declaredIncome, taxEstimate.currency, rc) * 100) / 100,
-            eligibleAdjustments: Math.round(convertCurrency(taxEstimate.eligibleAdjustments, taxEstimate.currency, rc) * 100) / 100,
-            taxableBasis: Math.round(convertCurrency(taxEstimate.taxableBasis, taxEstimate.currency, rc) * 100) / 100,
+            declaredIncome: taxEstimate ? Math.round(convOrRaw(taxEstimate.declaredIncome, taxEstimate.currency) * 100) / 100 : 0,
+            eligibleAdjustments: taxEstimate ? Math.round(convOrRaw(taxEstimate.eligibleAdjustments, taxEstimate.currency) * 100) / 100 : 0,
+            taxableBasis: taxEstimate ? Math.round(convOrRaw(taxEstimate.taxableBasis, taxEstimate.currency) * 100) / 100 : 0,
             estimatedTax: Math.round(estTax * 100) / 100,
-            effectiveRate: Math.round(taxEstimate.effectiveRate * 100) / 100,
+            effectiveRate: taxEstimate ? Math.round(taxEstimate.effectiveRate * 100) / 100 : 0,
             topIncomeCategories: topCats(income),
             topExpenseCategories: topCats(expenses),
           },
@@ -1120,6 +1159,8 @@ export function WorkspaceShell({
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'income', label: 'Income', icon: ArrowDownLeft },
     { id: 'expenses', label: 'Expenses', icon: ArrowUpRight },
+    { id: 'statements', label: 'Bank Statements', icon: FileSpreadsheet },
+    { id: 'b2b', label: 'B2B Workspace', icon: Building2 },
     { id: 'tax', label: 'Tax Centre', icon: Globe2 },
     { id: 'receipts', label: 'Receipt Vault', icon: FolderArchive },
     { id: 'reports', label: 'Reports & Calendar', icon: CalendarClock },
@@ -1663,6 +1704,36 @@ export function WorkspaceShell({
                 />
               )}
 
+              {activeTab === 'statements' && (
+                <Suspense
+                  fallback={
+                    <div className="h-64 rounded-3xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] animate-pulse" />
+                  }
+                >
+                  <LazyBankStatementsView
+                    uid={profile.uid}
+                    countryCode={profile.countryCode}
+                    filingStatus={profile.filingStatus}
+                    reportingCurrency={profile.defaultCurrency}
+                    existingIncome={income}
+                    existingExpenses={expenses}
+                    onIncomeAdded={(created) => setIncome((prev) => [created, ...prev])}
+                    onExpenseAdded={(created) => setExpenses((prev) => [created, ...prev])}
+                    onToast={showToast}
+                  />
+                </Suspense>
+              )}
+
+              {activeTab === 'b2b' && (
+                <Suspense
+                  fallback={
+                    <div className="h-64 rounded-3xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] animate-pulse" />
+                  }
+                >
+                  <LazyB2BWorkspaceView profile={profile} onToast={showToast} />
+                </Suspense>
+              )}
+
               {activeTab === 'tax' && (
                 <TaxCentreView
                   profile={profile}
@@ -1816,8 +1887,8 @@ export function WorkspaceShell({
             onClose={() => setAiOpen(false)}
             messages={aiMessages}
             recordsUsedCount={income.length + expenses.length}
-            ruleVersion={taxEstimate.ruleVersion}
-            countryName={taxEstimate.countryName}
+            ruleVersion={taxEstimate?.ruleVersion || 'Unselected'}
+            countryName={taxEstimate?.countryName || 'Global'}
             wallet={wallet}
             subscription={subscription}
             onSendQuestion={handleSendAiQuestion}

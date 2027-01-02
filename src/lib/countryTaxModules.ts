@@ -483,9 +483,11 @@ export const NIGERIA_TAX_MODULES: CountryTaxModule[] = [
   },
 ];
 
-export function getModulesForCountry(countryCode: CountryCode): CountryTaxModule[] {
+export function getModulesForCountry(countryCode?: CountryCode | '' | null): CountryTaxModule[] {
+  if (!countryCode) return [];
   if (countryCode === 'NG') return NIGERIA_TAX_MODULES;
-  const rule = TAX_RULES[countryCode] || TAX_RULES.NG;
+  const rule = TAX_RULES[countryCode];
+  if (!rule) return [];
   return [
     {
       id: `${countryCode.toLowerCase()}_income`,
@@ -535,7 +537,7 @@ export function getModulesForCountry(countryCode: CountryCode): CountryTaxModule
       lastChecked: LAST_CHECKED_DATE,
       effectiveDate: rule.effectiveDate,
       dueRule: 'Check local tax authority schedule.',
-      notes: ['Nigeria is our Phase 1 deep-dive launch; additional country packs will follow once verified.'],
+      notes: ['Local indirect, withholding, and payroll rule packs are published once locally verified.'],
     },
   ];
 }
@@ -558,10 +560,11 @@ function nextMonthDay(day: number): string {
 }
 
 export function getStatutoryDeadlinesForCountry(
-  countryCode: CountryCode,
+  countryCode: CountryCode | '' | null | undefined,
   accountMode: AccountMode,
   year = new Date().getFullYear()
 ): StatutoryDeadlineTemplate[] {
+  if (!countryCode) return [];
   const nextYear = year + 1;
   if (countryCode === 'NG') {
     const list: StatutoryDeadlineTemplate[] = [
@@ -611,7 +614,8 @@ export function getStatutoryDeadlinesForCountry(
     return list.filter((d) => d.appliesTo.includes(accountMode));
   }
 
-  const rule = TAX_RULES[countryCode] || TAX_RULES.NG;
+  const rule = TAX_RULES[countryCode];
+  if (!rule) return [];
   return rule.upcomingDeadlines.map((d) => ({
     title: d.title,
     dueDate: d.dueDate,
@@ -705,7 +709,20 @@ export function downloadIcsFile(
   URL.revokeObjectURL(url);
 }
 
-export function formatCurrencyAmountSimple(amount: number, currency: CurrencyCode): string {
-  const sym = currency === 'NGN' ? '₦' : currency === 'GHS' ? '₵' : currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : '$';
+export function formatCurrencyAmountSimple(amount: number, currency?: CurrencyCode | '' | null): string {
+  const sym =
+    currency === 'NGN'
+      ? '₦'
+      : currency === 'GHS'
+        ? '₵'
+        : currency === 'GBP'
+          ? '£'
+          : currency === 'EUR'
+            ? '€'
+            : currency === 'USD' || currency === 'CAD' || currency === 'AUD'
+              ? '$'
+              : currency
+                ? `${currency} `
+                : '';
   return `${sym}${Math.round(amount).toLocaleString('en-US')}`;
 }

@@ -28,14 +28,15 @@ import { FadeUpOnScroll } from '@/src/components/motion/MotionPrimitives';
 import { DashboardSnapshotSection } from '@/src/components/DashboardSnapshotSection';
 import { PLAN_PRICING, type PlanCadence } from '@/src/types';
 import { COMPARISON_ROWS, PLAN_CARD_META, PLAN_ORDER } from '@/src/lib/planLimits';
-import type { CalculatorCountryCode } from '@/src/lib/taxProfiles';
+import { TAX_PROFILES, type CalculatorCountryCode } from '@/src/lib/taxProfiles';
+import { CountryFlag } from '@/src/components/CountryFlag';
 import { ProductShowcaseFrame } from '@/src/components/demo/ProductShowcaseFrame';
 
 const LazyDemoWalkthroughModal = lazy(() => import('@/src/components/demo/DemoWalkthroughModal'));
 
 interface MarketingPageProps {
   isAuthenticated: boolean;
-  initialCountry?: CalculatorCountryCode;
+  initialCountry?: CalculatorCountryCode | null;
   scrollToTax?: boolean;
   onOpenLogin: () => void;
   onOpenHelp: () => void;
@@ -51,12 +52,12 @@ const HOW_IT_WORKS = [
   {
     icon: Wallet,
     title: '01. Track money',
-    text: 'Log income and expenses in Naira or any major currency.',
+    text: 'Log income and expenses in your local currency or any major currency.',
   },
   {
     icon: Calculator,
     title: '02. Estimate tax',
-    text: 'Adapts to any tax year. Nigeria rules by default, switch globally anytime.',
+    text: 'Pick your country and tax year to apply the matching rule set—switch globally anytime.',
   },
   {
     icon: Download,
@@ -103,7 +104,7 @@ const LANDING_FAQ = [
   },
   {
     q: 'Can I switch currencies and countries?',
-    a: 'Yes. Select USD, EUR, GBP, NGN, CAD, KES, ZAR, or AUD in your workspace overview. Nigeria rules load by default, and higher plans unlock Ghana and additional supported countries.',
+    a: 'Yes. Choose your country and currency during setup or in Settings anytime. Supported currencies include AUD, CAD, CNY, EUR, GBP, GHS, KES, NGN, USD, and ZAR. Each country only uses its own tax rules, and unsupported modules show "Coming soon".',
   },
   {
     q: 'How do I delete my account or contact support?',
@@ -115,7 +116,7 @@ type SectionId = 'home' | 'tax-analysis' | 'pricing';
 
 export function MarketingPage({
   isAuthenticated,
-  initialCountry: _initialCountry = 'NG',
+  initialCountry = null,
   scrollToTax = false,
   onOpenLogin,
   onOpenHelp,
@@ -131,6 +132,11 @@ export function MarketingPage({
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [selectedCalcCountry, setSelectedCalcCountry] = useState<CalculatorCountryCode | null>(initialCountry);
+
+  useEffect(() => {
+    setSelectedCalcCountry(initialCountry);
+  }, [initialCountry]);
 
   useEffect(() => {
     if (!scrollToTax) return;
@@ -344,7 +350,7 @@ export function MarketingPage({
               <span className="gold-phrase inline-block mt-1">Estimate your tax</span>.
             </h1>
             <p className="text-base sm:text-[17px] text-[var(--text-secondary)] leading-relaxed max-w-lg mb-8">
-              Simple income tracking, adaptable multi-year tax estimates for Nigeria &amp; global markets, and one-click Excel or PDF exports.
+              Simple income tracking, country-specific multi-year tax estimates worldwide, and one-click Excel or PDF exports.
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -408,11 +414,11 @@ export function MarketingPage({
                 </div>
                 <div className="flex items-center justify-between text-sm py-1.5 border-b border-[var(--border-hairline)]">
                   <span className="font-semibold text-[var(--text-primary)]">Client Retainer</span>
-                  <span className="font-bold tabular-nums text-[var(--text-primary)]">+₦1,250,000</span>
+                  <span className="font-bold tabular-nums text-[var(--text-primary)]">+1,250</span>
                 </div>
                 <div className="flex items-center justify-between text-sm py-1.5">
                   <span className="font-semibold text-[var(--text-primary)]">Office &amp; Cloud Tools</span>
-                  <span className="font-bold tabular-nums text-[var(--accent-danger)]">−₦185,000</span>
+                  <span className="font-bold tabular-nums text-[var(--accent-danger)]">−185</span>
                 </div>
               </div>
             </div>
@@ -428,13 +434,13 @@ export function MarketingPage({
                   Tax estimates
                 </h2>
                 <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
-                  Review your taxable base, reliefs, effective rate, and saved assessment snapshots using Nigeria rules by default—or switch to other supported countries as your plan grows.
+                  Choose your country to review your taxable base, reliefs, effective rate, and saved assessment snapshots using only that country&apos;s tax rules.
                 </p>
               </div>
 
               <div className="rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">Nigeria · Illustrative estimate</span>
+                  <span className="text-[var(--text-secondary)]">Your selected country · Illustrative</span>
                   <span className="px-2 py-0.5 rounded-full bg-[var(--bg-panel)] text-[var(--text-secondary)] text-[10px]">
                     Example
                   </span>
@@ -442,12 +448,12 @@ export function MarketingPage({
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="rounded-xl bg-[var(--bg-panel)] p-3 border border-[var(--border-hairline)]">
                     <p className="text-[11px] text-[var(--text-secondary)]">Taxable base</p>
-                    <p className="font-display text-base font-extrabold tabular-nums mt-0.5">₦10,540,000</p>
+                    <p className="font-display text-base font-extrabold tabular-nums mt-0.5">10,540</p>
                   </div>
                   <div className="rounded-xl bg-[var(--bg-panel)] p-3 border border-[var(--border-hairline)]">
                     <p className="text-[11px] text-[var(--text-secondary)]">Estimated tax</p>
                     <p className="font-display text-base font-extrabold tabular-nums text-[var(--accent-danger)] mt-0.5">
-                      ₦1,687,200
+                      1,687
                     </p>
                   </div>
                 </div>
@@ -469,7 +475,7 @@ export function MarketingPage({
             {
               icon: Calculator,
               title: 'Tax calculator',
-              line: 'Generate estimates using Nigeria rules by default or switch supported countries.',
+              line: 'Select your country to generate estimates using only its matching tax rules.',
               action: () => {
                 const el = document.getElementById('tax-analysis');
                 if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -553,19 +559,19 @@ export function MarketingPage({
                     </div>
                     <div className="rounded-2xl bg-white p-3 shadow-sm">
                       <p className="text-[10px] text-[#5B616E]">Total Income</p>
-                      <p className="font-display text-lg font-extrabold tabular-nums">₦12,400,000</p>
+                      <p className="font-display text-lg font-extrabold tabular-nums">12,400</p>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="rounded-2xl bg-white p-2.5 shadow-sm">
                         <p className="text-[9px] text-[#5B616E]">Expenses</p>
                         <p className="font-display text-xs font-extrabold tabular-nums text-[#C4211D] mt-0.5">
-                          ₦3.82M
+                          3,820
                         </p>
                       </div>
                       <div className="rounded-2xl bg-white p-2.5 shadow-sm">
                         <p className="text-[9px] text-[#5B616E]">Est. tax</p>
                         <p className="font-display text-xs font-extrabold tabular-nums mt-0.5">
-                          ₦1.69M
+                          1,690
                         </p>
                       </div>
                     </div>
@@ -638,81 +644,126 @@ export function MarketingPage({
         </div>
       </section>
 
-      {/* Band 5: Tax Calculator — requires sign-up to use 3 free tries */}
+      {/* Band 5: Tax Calculator — requires country selection first, sign-up for 3 free tries */}
       <section id="tax-analysis" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 w-full min-w-0 scroll-mt-24">
         <div className="mb-6">
           <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
             Multi-jurisdiction tax calculator
           </h2>
           <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1.5">
-            Starts on Nigeria (NGN ₦). Sign up to run 3 free tries (60 points, 20 points per completed calculation).
+            Select your country first. Sign up to run 3 free tries (60 points, 20 points per completed calculation). No free try is used until a calculation succeeds.
           </p>
           <p className="text-xs font-semibold text-[var(--text-secondary)] mt-2">
             Estimates only: Tax results are illustrative guides, not professional tax or legal advice.
           </p>
         </div>
 
-        <div className="noryva-card relative w-full max-w-full min-w-0 overflow-hidden">
-          {isAuthenticated ? (
-            <div className="p-8 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-              <div className="space-y-2 max-w-xl">
-                <h3 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
-                  Your calculator is ready in your workspace
-                </h3>
-                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                  Open the Tax Centre in your workspace to run calculations using your account&apos;s server-tracked free tries or active plan. Viewing pages, saving records, and failed calculations never use points.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenWorkspace}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 transition-opacity shrink-0 cursor-pointer"
-              >
-                Open Tax Centre
-                <ArrowRight className="w-4 h-4" />
-              </button>
+        <div className="noryva-card relative w-full max-w-full min-w-0 overflow-hidden p-6 sm:p-8 space-y-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                Step 1 · Select your country
+              </p>
+              {selectedCalcCountry && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCalcCountry(null)}
+                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-4 cursor-pointer"
+                >
+                  Clear selection
+                </button>
+              )}
             </div>
-          ) : (
-            <div className="relative">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none select-none opacity-35 blur-[2px] p-6 sm:p-8"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-                  <div className="p-5 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
-                    <p className="text-xs text-[var(--text-secondary)]">Declared Income (NGN)</p>
-                    <p className="font-display text-xl font-extrabold tabular-nums mt-1">₦12,000,000</p>
-                  </div>
-                  <div className="p-5 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
-                    <p className="text-xs text-[var(--text-secondary)]">Reliefs &amp; Adjustments</p>
-                    <p className="font-display text-xl font-extrabold tabular-nums mt-1">₦1,460,000</p>
-                  </div>
-                  <div className="p-5 rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)]">
-                    <p className="text-xs text-[var(--text-secondary)]">Estimated Tax</p>
-                    <p className="font-display text-xl font-extrabold tabular-nums text-[var(--accent-danger)] mt-1">₦1,642,000</p>
-                  </div>
-                </div>
-                <div className="h-24 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel-subtle)]" />
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {TAX_PROFILES.map((tp) => {
+                const active = selectedCalcCountry === tp.code;
+                return (
+                  <button
+                    key={tp.code}
+                    type="button"
+                    onClick={() => setSelectedCalcCountry(tp.code)}
+                    aria-pressed={active}
+                    className={`flex items-center gap-3 p-4 rounded-2xl border text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#CCFF33] text-[#111418] border-[#CCFF33]'
+                        : 'bg-[var(--bg-panel-subtle)] text-[var(--text-primary)] border-[var(--border-hairline)] hover:opacity-90'
+                    }`}
+                  >
+                    <CountryFlag code={tp.code} className="w-6 h-4 rounded-[2px] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold truncate">{tp.countryName}</p>
+                      <p className={`text-[11px] truncate ${active ? 'text-[#111418]/75' : 'text-[var(--text-secondary)]'}`}>
+                        {tp.currency} ({tp.symbol}) · {tp.taxYear}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[var(--bg-panel)]/80 backdrop-blur-[2px]">
-                <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] mb-2">
-                  Sign up to try your 3 free calculations
-                </h3>
-                <p className="text-sm text-[var(--text-secondary)] max-w-md mb-6">
-                  Create a free account to get 3 free tries (60 points, 20 points per completed tax calculation). Your balance is saved to your account across devices.
-                </p>
+          {(() => {
+            const chosen = selectedCalcCountry
+              ? TAX_PROFILES.find((p) => p.code === selectedCalcCountry) || null
+              : null;
+
+            if (!chosen) {
+              return (
+                <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-panel-subtle)]/60 p-6 text-center space-y-2">
+                  <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+                    Select your country to preview its tax schedule
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] max-w-lg mx-auto">
+                    We never preselect a country or mix tax rules. Pick a country above to see its currency, tax authority, and calculation options. No free try is used here.
+                  </p>
+                </div>
+              );
+            }
+
+            if (isAuthenticated) {
+              return (
+                <div className="rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1.5 max-w-xl">
+                    <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+                      {chosen.countryName} ({chosen.currency}) selected
+                    </h3>
+                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                      Rule reference: {chosen.actTitle} ({chosen.authorityName}). Open your workspace Tax Centre to calculate estimates using your account&apos;s free tries or active plan.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenWorkspace}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 transition-opacity shrink-0 cursor-pointer"
+                  >
+                    Open Tax Centre
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              );
+            }
+
+            return (
+              <div className="rounded-2xl bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5 max-w-xl">
+                  <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+                    {chosen.countryName} ({chosen.currency}) — Ready to calculate
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                    Uses only {chosen.countryName} rules ({chosen.actTitle} · {chosen.authorityName}). Create a free account to get 3 free tries (60 points, 20 points per completed calculation).
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={onOpenLogin}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 transition-opacity shadow-[var(--shadow-soft)] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] hover:opacity-90 transition-opacity shrink-0 cursor-pointer"
                 >
                   Sign up for 3 free tries
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       </section>
 

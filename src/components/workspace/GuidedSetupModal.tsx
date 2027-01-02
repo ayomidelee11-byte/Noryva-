@@ -19,8 +19,8 @@ import type { CountryCode, CurrencyCode } from '@/src/types';
 
 interface GuidedSetupModalProps {
   open: boolean;
-  countryCode: CountryCode;
-  defaultCurrency: CurrencyCode;
+  countryCode: CountryCode | '';
+  defaultCurrency: CurrencyCode | '';
   initialPrefs: WorkspaceTaxPreferences;
   onClose: () => void;
   onComplete: (result: {
@@ -41,8 +41,8 @@ export function GuidedSetupModal({
 }: GuidedSetupModalProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [accountMode, setAccountMode] = useState<AccountMode>(initialPrefs.accountMode);
-  const [countryCode, setCountryCode] = useState<CountryCode>(initialCountry);
-  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>(initialCurrency);
+  const [countryCode, setCountryCode] = useState<CountryCode | ''>(initialCountry);
+  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode | ''>(initialCurrency);
   const [annualRentPaid, setAnnualRentPaid] = useState<number>(initialPrefs.annualRentPaid || 0);
   const [pensionAnnual, setPensionAnnual] = useState<number>(initialPrefs.pensionAnnual || 0);
   const [companyTurnover, setCompanyTurnover] = useState<number>(initialPrefs.companyTurnover || 0);
@@ -51,14 +51,22 @@ export function GuidedSetupModal({
   const [vatRegistered, setVatRegistered] = useState<boolean>(initialPrefs.vatRegistered);
   const [hasEmployees, setHasEmployees] = useState<boolean>(initialPrefs.hasEmployees);
   const [seedDeadlines, setSeedDeadlines] = useState<boolean>(true);
+  const [stepError, setStepError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   if (!open) return null;
 
-  const rule = TAX_RULES[countryCode] || TAX_RULES.NG;
-  const recommendedDeadlines = getStatutoryDeadlinesForCountry(countryCode, accountMode);
+  const rule = countryCode ? TAX_RULES[countryCode] : null;
+  const recommendedDeadlines = countryCode
+    ? getStatutoryDeadlinesForCountry(countryCode, accountMode)
+    : [];
 
   const handleFinish = async () => {
+    if (!countryCode || !defaultCurrency) {
+      setStep(2);
+      setStepError('Please select your country and currency before saving.');
+      return;
+    }
     setSaving(true);
     try {
       await onComplete({
@@ -103,7 +111,7 @@ export function GuidedSetupModal({
               className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] mt-0.5"
             >
               {step === 1 && 'Are you using Noryva as an Individual or Business?'}
-              {step === 2 && 'Confirm your country & currency'}
+              {step === 2 && 'Choose your country & currency'}
               {step === 3 && (accountMode === 'individual' ? 'Optional personal reliefs' : 'Quick business profile')}
               {step === 4 && 'Your starting tax checklist'}
             </h2>
@@ -175,7 +183,7 @@ export function GuidedSetupModal({
                 <p className={`text-xs mt-1 leading-relaxed ${
                   accountMode === 'business' ? 'text-[#111418]/80' : 'text-[var(--text-secondary)]'
                 }`}>
-                  Registered companies &amp; MSMEs checking CIT, Development Levy, and VAT.
+                  Registered companies &amp; MSMEs tracking corporate income tax and VAT/GST.
                 </p>
               </div>
             </button>
@@ -189,15 +197,20 @@ export function GuidedSetupModal({
                 Primary tax country
               </span>
               <select
+                required
                 value={countryCode}
                 onChange={(e) => {
-                  const next = e.target.value as CountryCode;
+                  const next = e.target.value as CountryCode | '';
                   setCountryCode(next);
-                  const nextRule = TAX_RULES[next];
-                  if (nextRule) setDefaultCurrency(nextRule.currency);
+                  setStepError(null);
+                  if (next) {
+                    const nextRule = TAX_RULES[next];
+                    if (nextRule) setDefaultCurrency(nextRule.currency);
+                  }
                 }}
                 className="w-full h-12 px-4 text-sm bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)]"
               >
+                <option value="">Select your country</option>
                 {JURISDICTION_LIST.map((j) => (
                   <option key={j.countryCode} value={j.countryCode}>
                     {j.countryName} ({j.countryCode}) — {j.currency}
@@ -211,10 +224,15 @@ export function GuidedSetupModal({
                 Reporting currency
               </span>
               <select
+                required
                 value={defaultCurrency}
-                onChange={(e) => setDefaultCurrency(e.target.value as CurrencyCode)}
+                onChange={(e) => {
+                  setDefaultCurrency(e.target.value as CurrencyCode | '');
+                  setStepError(null);
+                }}
                 className="w-full h-12 px-4 text-sm bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)]"
               >
+                <option value="">Select currency</option>
                 {CURRENCY_LIST.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.code} — {c.name}
@@ -223,10 +241,16 @@ export function GuidedSetupModal({
               </select>
             </label>
 
+            {stepError && (
+              <p className="text-xs font-semibold text-[var(--accent-danger)]">{stepError}</p>
+            )}
+
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              {countryCode === 'NG'
-                ? 'Nigeria uses our Phase 1 verified suite (PIT with Rent Relief, CIT + Development Levy, and VAT) under the Nigeria Tax Act 2025.'
-                : `${rule.countryName} uses our existing global income & corporate estimate schedule (${rule.ruleVersion}).`}
+              {!rule
+                ? 'Choose your country and currency above. Noryva only applies the tax rules of your selected country.'
+                : countryCode === 'NG'
+                  ? 'Nigeria uses our Phase 1 verified suite (PIT with Rent Relief, CIT + Development Levy, and VAT) under the Nigeria Tax Act 2025.'
+                  : `${rule.countryName} uses its dedicated tax estimate schedule (${rule.ruleVersion}). Modules not yet live show "Coming soon".`}
             </p>
           </div>
         )}
@@ -245,7 +269,7 @@ export function GuidedSetupModal({
                 min={0}
                 value={annualRentPaid || ''}
                 onChange={(e) => setAnnualRentPaid(Number(e.target.value) || 0)}
-                placeholder="e.g. 1800000"
+                placeholder="Enter annual amount"
                 className="w-full h-12 px-4 text-sm tabular-nums bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)]"
               />
               <span className="block text-[11px] text-[var(--text-secondary)] mt-1">
@@ -261,7 +285,7 @@ export function GuidedSetupModal({
                 min={0}
                 value={pensionAnnual || ''}
                 onChange={(e) => setPensionAnnual(Number(e.target.value) || 0)}
-                placeholder="e.g. 480000"
+                placeholder="Enter annual amount"
                 className="w-full h-12 px-4 text-sm tabular-nums bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)]"
               />
             </label>
@@ -280,7 +304,7 @@ export function GuidedSetupModal({
                   min={0}
                   value={companyTurnover || ''}
                   onChange={(e) => setCompanyTurnover(Number(e.target.value) || 0)}
-                  placeholder="e.g. 65000000"
+                  placeholder="Enter annual turnover"
                   className="w-full h-12 px-4 text-sm tabular-nums bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)]"
                 />
               </label>
@@ -293,7 +317,7 @@ export function GuidedSetupModal({
                   min={0}
                   value={companyFixedAssets || ''}
                   onChange={(e) => setCompanyFixedAssets(Number(e.target.value) || 0)}
-                  placeholder="e.g. 80000000"
+                  placeholder="Enter fixed assets total"
                   className="w-full h-12 px-4 text-sm tabular-nums bg-[var(--bg-panel-subtle)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)]"
                 />
               </label>
@@ -332,7 +356,11 @@ export function GuidedSetupModal({
                 />
                 <span>
                   <span className="block font-semibold text-[var(--text-primary)] text-xs">Professional services firm</span>
-                  <span className="block text-[11px] text-[var(--text-secondary)]">Notes possible exclusion from small-company CIT exemption in Nigeria.</span>
+                  <span className="block text-[11px] text-[var(--text-secondary)]">
+                    {countryCode === 'NG'
+                      ? 'Notes possible exclusion from small-company CIT exemption in Nigeria.'
+                      : 'Notes professional-service classification for your business records.'}
+                  </span>
                 </span>
               </label>
             </div>
@@ -343,7 +371,7 @@ export function GuidedSetupModal({
           <div className="space-y-4">
             <div className="rounded-2xl bg-[var(--bg-panel-subtle)] p-4 space-y-2 text-xs">
               <p className="font-bold text-[var(--text-primary)]">
-                Profile ready: {accountMode === 'business' ? 'Business' : 'Individual'} · {rule.countryName} ({defaultCurrency})
+                Profile ready: {accountMode === 'business' ? 'Business' : 'Individual'} · {rule ? rule.countryName : 'Country not selected'} ({defaultCurrency || '—'})
               </p>
               <p className="text-[var(--text-secondary)]">
                 Recommended statutory milestones to track:
@@ -402,7 +430,14 @@ export function GuidedSetupModal({
           {step < 4 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : 4))}
+              onClick={() => {
+                if (step === 2 && (!countryCode || !defaultCurrency)) {
+                  setStepError('Please select your country and currency to continue.');
+                  return;
+                }
+                setStepError(null);
+                setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : 4));
+              }}
               className="inline-flex items-center gap-1.5 px-6 min-h-[44px] text-xs font-bold rounded-full bg-[#CCFF33] text-[#111418] hover:brightness-95 cursor-pointer"
             >
               Continue

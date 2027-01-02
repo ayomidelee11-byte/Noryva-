@@ -11,8 +11,8 @@ export interface UserProfile {
   email: string;
   displayName: string;
   photoURL?: string;
-  countryCode: CountryCode;
-  defaultCurrency: CurrencyCode;
+  countryCode: CountryCode | '';
+  defaultCurrency: CurrencyCode | '';
   userType: UserType;
   filingStatus: FilingStatus;
   createdAt?: string;
@@ -103,7 +103,7 @@ export interface CalendarItem {
   userId: string;
   title: string;
   dueDate: string; // YYYY-MM-DD
-  countryCode: CountryCode;
+  countryCode: CountryCode | '';
   category: string;
   completed: boolean;
   notes?: string;

@@ -31,8 +31,8 @@ function clamp(v: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, v));
 }
 
-function formatNgn(val: number) {
-  return `₦${Math.round(val).toLocaleString('en-NG')}`;
+function formatSample(val: number) {
+  return Math.round(val).toLocaleString('en-US');
 }
 
 export function ProductShowcaseFrame({ onOpenFullTour }: ProductShowcaseFrameProps) {
@@ -110,7 +110,7 @@ export function ProductShowcaseFrame({ onOpenFullTour }: ProductShowcaseFramePro
             </span>
           </div>
           <p className="font-display text-sm font-extrabold tabular-nums text-[var(--text-primary)]">
-            ₦12,400,000
+            12,400
           </p>
         </div>
 
@@ -123,7 +123,7 @@ export function ProductShowcaseFrame({ onOpenFullTour }: ProductShowcaseFramePro
             </span>
           </div>
           <p className="font-display text-sm font-extrabold tabular-nums text-[var(--accent-danger)]">
-            ₦3,820,000
+            3,820
           </p>
         </div>
 
@@ -136,7 +136,7 @@ export function ProductShowcaseFrame({ onOpenFullTour }: ProductShowcaseFramePro
             </span>
           </div>
           <p className="font-display text-sm font-extrabold tabular-nums text-[var(--text-primary)]">
-            ₦1,687,200
+            1,690
           </p>
         </div>
       </div>
@@ -267,9 +267,9 @@ export function ProductShowcaseFrame({ onOpenFullTour }: ProductShowcaseFramePro
       {/* Compact Example Cards Row on Mobile / Tablet */}
       <div className="grid grid-cols-3 gap-2 mt-4 lg:hidden">
         {[
-          { label: 'Income', value: '₦12.4M', danger: false },
-          { label: 'Expenses', value: '₦3.82M', danger: true },
-          { label: 'Est. tax', value: '₦1.69M', danger: false },
+          { label: 'Income', value: '12,400', danger: false },
+          { label: 'Expenses', value: '3,820', danger: true },
+          { label: 'Est. tax', value: '1,690', danger: false },
         ].map((card) => (
           <div
             key={card.label}
@@ -344,9 +344,9 @@ function ShowcaseDashboard({ localP, year }: { localP: number; year: number }) {
 
         <div className="grid grid-cols-3 gap-2">
           {[
-            { label: 'Income', value: formatNgn(12400000 * fill), cls: 'text-[var(--text-primary)]' },
-            { label: 'Expenses', value: formatNgn(3820000 * fill), cls: 'text-[var(--accent-danger)]' },
-            { label: 'Est. tax', value: formatNgn(1687200 * fill), cls: 'text-[var(--text-primary)]' },
+            { label: 'Income', value: formatSample(12400 * fill), cls: 'text-[var(--text-primary)]' },
+            { label: 'Expenses', value: formatSample(3820 * fill), cls: 'text-[var(--accent-danger)]' },
+            { label: 'Est. tax', value: formatSample(1690 * fill), cls: 'text-[var(--text-primary)]' },
           ].map((k) => (
             <div key={k.label} className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-2">
               <p className="text-[9px] text-[var(--text-secondary)]">{k.label}</p>
@@ -385,12 +385,12 @@ function ShowcaseDashboard({ localP, year }: { localP: number; year: number }) {
 /* Scene 2: Tax Calculator                                                    */
 /* -------------------------------------------------------------------------- */
 function ShowcaseCalculator({ localP, year }: { localP: number; year: number }) {
-  const showUk = localP >= 0.72;
-  const displayYear = localP >= 0.45 && localP < 0.72 ? year + 1 : year;
-  const rentRelief = localP >= 0.34 ? 500000 : 250000;
-  const pension = 960000;
-  const gross = 12000000;
-  const taxNg = rentRelief === 500000 ? 1687200 : 1749700;
+  const showSample = localP >= 0.35;
+  const displayYear = localP >= 0.5 && localP < 0.78 ? year + 1 : year;
+  const gross = 62000;
+  const allowance = 12000;
+  const deduction = 4000;
+  const estTax = 9200;
 
   return (
     <div className="w-full h-full p-2.5 sm:p-4 bg-[var(--bg-panel)] text-[var(--text-primary)] flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
@@ -403,19 +403,14 @@ function ShowcaseCalculator({ localP, year }: { localP: number; year: number }) 
         </div>
 
         <div className="flex items-center gap-0.5 bg-[var(--bg-panel-subtle)] p-0.5 rounded-full shrink-0">
-          {(['NG', 'UK', 'CA', 'US'] as const).map((code) => {
-            const active = showUk ? code === 'UK' : code === 'NG';
-            return (
-              <span
-                key={code}
-                className={`px-2 py-0.5 text-[10px] font-bold rounded-full transition-colors ${
-                  active ? 'bg-[#CCFF33] text-[#111418]' : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {code}
-              </span>
-            );
-          })}
+          {(['CA', 'CN', 'GH', 'NG', 'UK', 'US'] as const).map((code) => (
+            <span
+              key={code}
+              className="px-1.5 py-0.5 text-[9px] font-bold rounded-full text-[var(--text-secondary)]"
+            >
+              {code}
+            </span>
+          ))}
         </div>
       </div>
 
@@ -430,38 +425,34 @@ function ShowcaseCalculator({ localP, year }: { localP: number; year: number }) 
             <span className="col-span-6 font-medium truncate">Annual Income</span>
             <span className="col-span-3 text-[10px] text-[var(--text-secondary)]">Gross</span>
             <span className="col-span-3 text-right tabular-nums font-semibold">
-              {showUk ? '£62,000' : formatNgn(gross)}
+              {showSample ? formatSample(gross) : 'Select country'}
             </span>
           </div>
           <div className="grid grid-cols-12 px-3 py-2 items-center">
-            <span className="col-span-6 font-medium truncate">
-              {showUk ? 'Personal Allowance' : 'Pension Relief'}
-            </span>
+            <span className="col-span-6 font-medium truncate">Standard Allowance</span>
             <span className="col-span-3 text-[10px] text-[var(--text-secondary)]">Deductible</span>
             <span className="col-span-3 text-right tabular-nums">
-              {showUk ? '−£12,570' : `−${formatNgn(pension)}`}
+              {showSample ? `−${formatSample(allowance)}` : '—'}
             </span>
           </div>
           <div
             className={`grid grid-cols-12 px-3 py-2 items-center transition-colors ${
-              !showUk && localP >= 0.3 && localP < 0.65 ? 'bg-[#CCFF33]/25' : ''
+              showSample ? 'bg-[#CCFF33]/25' : ''
             }`}
           >
-            <span className="col-span-6 font-medium truncate">
-              {showUk ? 'Pension Relief' : 'Rent Relief (20% cap)'}
-            </span>
+            <span className="col-span-6 font-medium truncate">Eligible Reliefs</span>
             <span className="col-span-3 text-[10px] text-[var(--text-secondary)]">Editable</span>
             <span className="col-span-3 text-right tabular-nums font-semibold">
-              {showUk ? '−£4,000' : `−${formatNgn(rentRelief)}`}
+              {showSample ? `−${formatSample(deduction)}` : '—'}
             </span>
           </div>
           <div className="grid grid-cols-12 px-3 py-2 items-center bg-[var(--bg-panel-subtle)] font-bold">
             <span className="col-span-6 truncate">Estimated Tax</span>
             <span className="col-span-3 text-[10px] font-medium text-[var(--text-secondary)] tabular-nums">
-              {showUk ? '20.0% eff.' : `${((taxNg / gross) * 100).toFixed(1)}% eff.`}
+              {showSample ? `${((estTax / gross) * 100).toFixed(1)}% eff.` : 'Pending'}
             </span>
             <span className="col-span-3 text-right tabular-nums text-[var(--accent-danger)]">
-              {showUk ? '£12,420' : formatNgn(taxNg)}
+              {showSample ? formatSample(estTax) : '—'}
             </span>
           </div>
         </div>
@@ -469,10 +460,10 @@ function ShowcaseCalculator({ localP, year }: { localP: number; year: number }) 
 
       <div className="flex items-center justify-between text-[11px] px-1">
         <span className="text-[var(--text-secondary)] tabular-nums">
-          {showUk ? `United Kingdom · GBP · ${displayYear}` : `Nigeria · NGN · ${displayYear}`}
+          Your selected country · {displayYear}
         </span>
         <span className="font-extrabold tabular-nums">
-          Take-Home: {showUk ? '£49,580' : formatNgn(gross - taxNg)}
+          Take-Home: {showSample ? formatSample(gross - estTax) : '—'}
         </span>
       </div>
     </div>
@@ -534,7 +525,7 @@ function ShowcaseExport({ localP, year }: { localP: number; year: number }) {
             <Check className="w-3 h-3" />
           </span>
           <span className="font-semibold truncate tabular-nums">
-            noryva-tax-NG-{year}.{activeFmt}
+            noryva-tax-report-{year}.{activeFmt}
           </span>
         </div>
         <span className="text-[10px] font-semibold text-[var(--text-secondary)] shrink-0">Downloaded</span>

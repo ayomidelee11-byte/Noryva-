@@ -34,7 +34,7 @@ export interface PlanEntitlement {
   allowedCountries: string[];
 }
 
-export const ALL_LIVE_COUNTRIES = ['NG', 'GH', 'US', 'GB', 'CA', 'CN', 'DE', 'KE', 'ZA'];
+export const ALL_LIVE_COUNTRIES = ['CA', 'CN', 'DE', 'GB', 'GH', 'KE', 'NG', 'US', 'ZA'];
 
 export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlement> = {
   trial: {
@@ -50,7 +50,7 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlement> = {
     exportPdf: true,
     exportCsv: false,
     exportPng: false,
-    allowedCountries: ['NG'],
+    allowedCountries: ALL_LIVE_COUNTRIES,
   },
   weekly: {
     tier: 'weekly',
@@ -65,7 +65,7 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlement> = {
     exportPdf: true,
     exportCsv: false,
     exportPng: false,
-    allowedCountries: ['NG'],
+    allowedCountries: ALL_LIVE_COUNTRIES,
   },
   monthly: {
     tier: 'monthly',
@@ -80,7 +80,7 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlement> = {
     exportPdf: true,
     exportCsv: true,
     exportPng: false,
-    allowedCountries: ['NG'],
+    allowedCountries: ALL_LIVE_COUNTRIES,
   },
   quarterly: {
     tier: 'quarterly',
@@ -95,7 +95,7 @@ export const PLAN_ENTITLEMENTS: Record<PlanTier, PlanEntitlement> = {
     exportPdf: true,
     exportCsv: true,
     exportPng: true,
-    allowedCountries: ['NG', 'GH'],
+    allowedCountries: ALL_LIVE_COUNTRIES,
   },
   yearly: {
     tier: 'yearly',
@@ -133,7 +133,7 @@ export const PLAN_CARD_META: Record<
   weekly: {
     ctaLabel: 'Choose Weekly',
     features: [
-      { text: 'Tax calculator (Nigeria)' },
+      { text: 'Tax calculator (your selected country)' },
       { text: 'Income and expense tracking' },
       { text: 'Basic activity graphs' },
       { text: '20 AI assistant questions per week' },
@@ -156,7 +156,7 @@ export const PLAN_CARD_META: Record<
       { text: 'Advanced graphs and trend analysis' },
       { text: 'Quarterly tax summary report' },
       { text: 'PNG export' },
-      { text: 'Tax calculations for Nigeria and Ghana' },
+      { text: 'Multi-country comparison & switching' },
       { text: '600 AI questions per quarter' },
     ],
   },
@@ -165,7 +165,7 @@ export const PLAN_CARD_META: Record<
     ctaLabel: 'Choose Yearly',
     features: [
       { text: 'Everything in Quarterly' },
-      { text: 'All countries (Nigeria, USA, UK, Canada, Ghana and more)' },
+      { text: 'All supported countries (Canada, China, Germany, Ghana, Kenya, Nigeria, South Africa, UK, US)' },
       { text: 'Annual tax report' },
       { text: '3,000 AI questions per year' },
       { text: 'Priority support' },
@@ -183,7 +183,7 @@ export interface ComparisonRow {
 }
 
 export const COMPARISON_ROWS: ComparisonRow[] = [
-  { feature: 'Tax calculator (Nigeria)', weekly: true, monthly: true, quarterly: true, yearly: true },
+  { feature: 'Tax calculator (your selected country)', weekly: true, monthly: true, quarterly: true, yearly: true },
   { feature: 'Income and expense tracking', weekly: true, monthly: true, quarterly: true, yearly: true },
   { feature: 'Basic activity graphs', weekly: true, monthly: true, quarterly: true, yearly: true },
   { feature: 'PDF export', weekly: true, monthly: true, quarterly: true, yearly: true },
@@ -193,8 +193,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
   { feature: 'Advanced graphs and trend analysis', weekly: false, monthly: false, quarterly: true, yearly: true },
   { feature: 'PNG export', weekly: false, monthly: false, quarterly: true, yearly: true },
   { feature: 'Quarterly tax summary report', weekly: false, monthly: false, quarterly: true, yearly: true },
-  { feature: 'Ghana tax calculator', weekly: false, monthly: false, quarterly: true, yearly: true },
-  { feature: 'All countries (USA, UK, Canada, China, Germany, Kenya, South Africa)', weekly: false, monthly: false, quarterly: false, yearly: true },
+  { feature: 'All supported countries (CA, CN, DE, GH, KE, NG, UK, US, ZA)', weekly: true, monthly: true, quarterly: true, yearly: true },
   { feature: 'Annual tax report', weekly: false, monthly: false, quarterly: false, yearly: true },
   { feature: 'Priority support', weekly: false, monthly: false, quarterly: false, yearly: true },
 ];
@@ -205,7 +204,6 @@ export const FEATURE_LABELS: Record<string, { label: string; requiredPlan: PlanC
   advanced_graphs: { label: 'Advanced graphs and trend analysis', requiredPlan: 'quarterly' },
   quarterly_report: { label: 'Quarterly tax summary report', requiredPlan: 'quarterly' },
   export_png: { label: 'PNG export', requiredPlan: 'quarterly' },
-  country_gh: { label: 'Ghana tax calculator', requiredPlan: 'quarterly' },
   country_global: { label: 'Global multi-country tax calculations', requiredPlan: 'yearly' },
   annual_report: { label: 'Annual tax report', requiredPlan: 'yearly' },
   priority_support: { label: 'Priority support', requiredPlan: 'yearly' },

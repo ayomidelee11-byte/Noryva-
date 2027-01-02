@@ -313,9 +313,9 @@ export const TAX_RULES: Record<CountryCode, JurisdictionRule> = {
   },
 };
 
-const RULE_PRIORITY: CountryCode[] = ['NG', 'GH', 'GB', 'CA', 'CN', 'US', 'DE', 'KE', 'ZA'];
-
-export const JURISDICTION_LIST = RULE_PRIORITY.map((code) => TAX_RULES[code]).filter(Boolean);
+export const JURISDICTION_LIST = Object.values(TAX_RULES).sort((a, b) =>
+  a.countryName.localeCompare(b.countryName)
+);
 
 export interface TaxBandBreakdown {
   label: string;
@@ -349,7 +349,10 @@ export function calculateTaxEstimate(params: {
   eligibleAdjustments: number;
   overrideRuleVersion?: string;
 }): TaxCalculationResult {
-  const rule = TAX_RULES[params.countryCode] || TAX_RULES.NG;
+  const rule = TAX_RULES[params.countryCode];
+  if (!rule) {
+    throw new Error(`Unsupported or unselected tax jurisdiction: ${String(params.countryCode || 'none')}`);
+  }
   const declaredIncome = Math.max(0, Number(params.declaredIncome) || 0);
   const eligibleAdjustments = Math.max(0, Number(params.eligibleAdjustments) || 0);
   const standardAllowance = rule.standardAllowance[params.filingStatus] ?? 0;

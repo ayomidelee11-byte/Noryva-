@@ -57,10 +57,10 @@ export const DRAFT_BEGINNER_GUIDES = [
     tag: 'Guide 01 · Draft',
     title: 'Income vs. deductible expenses: the simple difference',
     summary:
-      'Tax is usually estimated on your taxable income—not every naira or dollar that enters your account.',
+      'Tax is usually estimated on your taxable income—not every payment that enters your account.',
     points: [
       'Gross income is the total money you earned from salaries, retainers, sales, or side work before expenses.',
-      'Deductible expenses are eligible costs tied to earning that income (such as qualifying work tools, software, or statutory reliefs like pension contributions in Nigeria).',
+      'Deductible expenses are eligible costs tied to earning that income (such as qualifying work tools, software, or statutory reliefs permitted in your country).',
       'Personal spending is separate from business costs. When unsure, mark an item "Unreviewed" in Noryva and check with a qualified advisor.',
     ],
   },
@@ -81,7 +81,7 @@ export const DRAFT_BEGINNER_GUIDES = [
     tag: 'Guide 03 · Draft',
     title: 'How to organize records across multiple currencies',
     summary:
-      'If you earn in USD, GBP, or EUR while reporting in NGN (or vice versa), consistent tracking saves hours.',
+      'If you earn in one currency while reporting in another, consistent tracking saves hours.',
     points: [
       'Log each payment in the original currency and date it was received.',
       'Use Noryva’s reporting currency switcher to view converted totals side by side.',
@@ -97,7 +97,7 @@ export const DRAFT_BEGINNER_GUIDES = [
     points: [
       'Always verify figures if you have multiple countries of tax residency, registered companies, capital gains, or complex reliefs.',
       'Export your Noryva CSV, PDF, or Excel summary before meeting your accountant so they can review structured numbers quickly.',
-      'Check official updates from your local authority (such as Nigeria Revenue Service / State IRS, GRA, HMRC, IRS, or CRA).',
+      'Check official updates from your local tax authority (such as CRA, GRA, HMRC, IRS, KRA, NRS, or SARS).',
     ],
   },
 ];

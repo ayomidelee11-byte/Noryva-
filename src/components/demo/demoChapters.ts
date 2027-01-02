@@ -49,7 +49,7 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
     durationSec: 16,
     summary: 'Multi-currency KPIs, sparklines, and quick sidebar navigation.',
     narration:
-      'Welcome to Noryva. From your command center, you can track revenue, operating expenses, and net cash flow in one clean view. Nigeria NGN is anchored as your primary currency, with instant switching to pounds, dollars, euros, and more.',
+      'Welcome to Noryva. From your command center, you can track revenue, operating expenses, and net cash flow in one clean view. Choose your home country and currency during setup, with instant switching to dollars, euros, pounds, naira, and more.',
     cameraCues: [
       { at: 0, scale: 1.0, originX: 50, originY: 50, cursorX: 50, cursorY: 52 },
       { at: 0.22, scale: 1.18, originX: 14, originY: 36, cursorX: 12, cursorY: 30, click: true, focusLabel: 'Workspace Navigation' },
@@ -59,7 +59,7 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
     captions: [
       { from: 0, to: 0.28, text: 'Welcome to Noryva — your global financial command center.' },
       { from: 0.28, to: 0.58, text: 'Use the persistent sidebar to jump between Overview, Income, Expenses, and Tax Analysis.' },
-      { from: 0.58, to: 1, text: 'Monitor live multi-currency KPIs and cash flow trends anchored in Nigerian Naira (₦).' },
+      { from: 0.58, to: 1, text: 'Monitor live multi-currency KPIs and cash flow trends in your chosen reporting currency.' },
     ],
   },
   {
@@ -68,20 +68,20 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
     title: '02. Multi-Jurisdiction Tax Calculator',
     shortTitle: 'Tax Engine',
     durationSec: 18,
-    summary: 'Nigeria NTA 2025 primary rules plus UK, CA, CN, and US profiles.',
+    summary: 'Country-specific profiles across Canada, China, Ghana, Nigeria, UK & US.',
     narration:
-      'Next, open the Tax Analysis grid. Nigeria loads first by default, aligned with the twenty twenty-six Nigeria Tax Act, complete with the eight hundred thousand naira zero-rate band, pension deductions, and capped rent relief. Switch countries anytime to model UK, Canada, China, or US estimates.',
+      'Next, open the Tax Analysis grid. Select your country and tax year first to load only that jurisdiction’s local rules, allowances, and progressive bands—across Canada, China, Ghana, Nigeria, the United Kingdom, and the United States.',
     cameraCues: [
       { at: 0, scale: 1.0, originX: 50, originY: 50, cursorX: 48, cursorY: 45 },
-      { at: 0.22, scale: 1.22, originX: 30, originY: 18, cursorX: 28, cursorY: 16, click: true, focusLabel: 'Nigeria Primary Switcher' },
+      { at: 0.22, scale: 1.22, originX: 30, originY: 18, cursorX: 28, cursorY: 16, click: true, focusLabel: 'Country Switcher' },
       { at: 0.5, scale: 1.28, originX: 55, originY: 56, cursorX: 52, cursorY: 56, click: true, focusLabel: 'Editable Relief Inputs' },
       { at: 0.78, scale: 1.2, originX: 78, originY: 32, cursorX: 78, cursorY: 22, click: true, focusLabel: 'Global Jurisdiction Comparison' },
     ],
     captions: [
-      { from: 0, to: 0.26, text: 'Nigeria (NG · NGN ₦) loads first and adapts cleanly to any selected tax year.' },
-      { from: 0.26, to: 0.58, text: 'Adjust pension, NHF, NHIS, and rent relief (20% up to ₦500,000) directly inside the grid.' },
-      { from: 0.58, to: 0.82, text: 'Progressive bands (0% to 25%) recalculate net take-home pay instantaneously.' },
-      { from: 0.82, to: 1, text: 'Toggle UK, Canada, China, or United States in one click with optional FX reference.' },
+      { from: 0, to: 0.26, text: 'Select your country first to load only that jurisdiction’s rules and currency.' },
+      { from: 0.26, to: 0.58, text: 'Adjust local allowances, deductions, and eligible reliefs directly inside the grid.' },
+      { from: 0.58, to: 0.82, text: 'Progressive bands recalculate net take-home pay instantaneously.' },
+      { from: 0.82, to: 1, text: 'Switch countries alphabetically anytime without mixing tax rules across borders.' },
     ],
   },
   {
@@ -161,7 +161,7 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
       { at: 0.6, scale: 1.0, originX: 50, originY: 50, cursorX: 50, cursorY: 74, focusLabel: 'Start 3 Free Tries' },
     ],
     captions: [
-      { from: 0, to: 0.55, text: 'Dashboard tracking · Nigeria-primary tax modeling · One-click exports · Grounded AI.' },
+      { from: 0, to: 0.55, text: 'Dashboard tracking · Global tax modeling · One-click exports · Grounded AI.' },
       { from: 0.55, to: 1, text: 'Replay this walkthrough anytime from the play icon in your header or workspace sidebar.' },
     ],
   },

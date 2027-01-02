@@ -60,8 +60,8 @@ type SortKey = 'label' | 'income' | 'taxableAmount' | 'deduction' | 'taxRate' | 
 
 interface TaxAnalysisSheetProps {
   initialRows?: TaxSheetRow[];
-  initialCountry?: CountryCode | CalculatorCountryCode;
-  initialCurrency?: CurrencyCode;
+  initialCountry?: CountryCode | CalculatorCountryCode | '' | null;
+  initialCurrency?: CurrencyCode | '';
   compactHeader?: boolean;
   complianceScore?: number;
 }
@@ -72,12 +72,12 @@ export function TaxAnalysisSheet({
   compactHeader = false,
   complianceScore = 88,
 }: TaxAnalysisSheetProps) {
-  const startCode = mapCountryToProfileCode(initialCountry);
-  const startProfile = TAX_PROFILES_BY_CODE[startCode];
-  const startingRows = initialRows && initialRows.length > 0 ? initialRows : startProfile.sampleRows;
+  const startCode = mapCountryToProfileCode(initialCountry || null);
+  const startProfile = startCode ? TAX_PROFILES_BY_CODE[startCode] : null;
+  const startingRows = initialRows && initialRows.length > 0 ? initialRows : startProfile?.sampleRows ?? [];
   const startingGross = startingRows.reduce((s, r) => s + (Number(r.income) || 0), 0);
 
-  const [activeJurisdiction, setActiveJurisdiction] = useState<CalculatorCountryCode>(startCode);
+  const [activeJurisdiction, setActiveJurisdiction] = useState<CalculatorCountryCode | null>(startCode);
   const currentCalendarYear = new Date().getFullYear();
   const availableYears = useMemo(
     () => [
@@ -108,8 +108,13 @@ export function TaxAnalysisSheet({
 
   // Keep activeJurisdiction aligned if parent prop changes (e.g. /tax?country= query navigation)
   useEffect(() => {
-    const mapped = mapCountryToProfileCode(initialCountry);
+    const mapped = mapCountryToProfileCode(initialCountry || null);
     setActiveJurisdiction(mapped);
+    if (!mapped) {
+      if (!initialRows || initialRows.length === 0) setRows([]);
+      setConvertToNgn(false);
+      return;
+    }
     if (!initialRows || initialRows.length === 0) {
       const nextProfile = TAX_PROFILES_BY_CODE[mapped];
       setRows(nextProfile.sampleRows.map((r) => ({ ...r })));
@@ -119,8 +124,8 @@ export function TaxAnalysisSheet({
     if (mapped === 'NG') setConvertToNgn(false);
   }, [initialCountry]);
 
-  const profile = TAX_PROFILES_BY_CODE[activeJurisdiction];
-  const isPrimaryNg = activeJurisdiction === 'NG';
+  const profile = activeJurisdiction ? TAX_PROFILES_BY_CODE[activeJurisdiction] : null;
+  const isNgSelected = activeJurisdiction === 'NG';
 
   // Close dropdown on outside click or Escape
   useEffect(() => {
@@ -155,8 +160,7 @@ export function TaxAnalysisSheet({
     // Keep /tax or /tax-calculator query param synced cleanly with activeJurisdiction
     const path = window.location.pathname;
     if (path === '/tax' || path === '/tax-calculator') {
-      const url = nextCode === 'NG' ? path : `${path}?country=${nextCode.toLowerCase()}`;
-      window.history.replaceState({}, '', url);
+      window.history.replaceState({}, '', `${path}?country=${nextCode.toLowerCase()}`);
     }
   };
 
@@ -211,12 +215,13 @@ export function TaxAnalysisSheet({
   }, [computedRows]);
 
   const statutoryResult = useMemo(
-    () => computeStatutoryTax(profile, sheetTotals.income, sheetTotals.deduction, adjustments),
+    () => (profile ? computeStatutoryTax(profile, sheetTotals.income, sheetTotals.deduction, adjustments) : null),
     [profile, sheetTotals.income, sheetTotals.deduction, adjustments]
   );
 
   // Sync NG auto pension/NHF helper buttons to current gross income
   const applyNgDefaultPension = () => {
+    if (!profile) return;
     setAdjustments((prev) => ({
       ...prev,
       ngPensionEnabled: true,
@@ -225,12 +230,51 @@ export function TaxAnalysisSheet({
   };
 
   const applyNgDefaultNhf = () => {
+    if (!profile) return;
     setAdjustments((prev) => ({
       ...prev,
       ngNhfEnabled: true,
       ngNhfAmount: Math.round(sheetTotals.income * (profile.nhfDefaultRate ?? 0.025)),
     }));
   };
+
+  if (!profile || !statutoryResult) {
+    return (
+      <div className="w-full max-w-full min-w-0 bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-2xl p-6 sm:p-8 space-y-5">
+        <div>
+          {!compactHeader && <p className="eyebrow-label mb-1">Interactive Spreadsheet Model</p>}
+          <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+            Select your country
+          </h3>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+            Choose a country below to load only its currency, tax brackets, reliefs, and Excel exports. No country is preselected.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {TAX_PROFILES.map((tp) => (
+            <button
+              key={tp.code}
+              type="button"
+              onClick={() => handleSelectCountry(tp.code)}
+              className="flex items-center gap-3 p-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel-subtle)] hover:border-[#CCFF33] text-left transition-colors cursor-pointer"
+            >
+              <CountryFlag code={tp.code} className="w-6 h-4 rounded-[2px] shrink-0" />
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-[var(--text-primary)] truncate">
+                  {tp.countryName}
+                </span>
+                <span className="block text-[11px] text-[var(--text-secondary)] truncate">
+                  {tp.currency} ({tp.symbol}) · {tp.taxYear}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const isPrimaryNg = isNgSelected;
 
   const fmt = (val: number) =>
     formatCurrency(val, profile.currency, { showDecimals: profile.decimals > 0 });
@@ -299,7 +343,7 @@ export function TaxAnalysisSheet({
 
   const buildMetadataRows = (): Array<Array<string | number>> => {
     const meta: Array<Array<string | number>> = [
-      ['Noryva Tax Analysis Workbook', `${profile.countryName} (${profile.code})${profile.code === 'NG' ? ' — Primary Default' : ''}`],
+      ['Noryva Tax Analysis Workbook', `${profile.countryName} (${profile.code})`],
       ['Jurisdiction / Rule', `${profile.countryName} · ${profile.actTitle} (${profile.ruleVersion})`],
       ['Currency', `${profile.currency} (${profile.symbol})`],
       ['Tax Year', selectedTaxYear],
@@ -541,7 +585,7 @@ export function TaxAnalysisSheet({
             </span>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Select any country and tax year to model brackets, reliefs, and Excel exports—Nigeria loads by default.
+            Select your country and tax year to model brackets, reliefs, and Excel exports using only that country&apos;s rules.
           </p>
         </div>
 
@@ -570,19 +614,10 @@ export function TaxAnalysisSheet({
               aria-haspopup="listbox"
               aria-expanded={dropdownOpen}
               aria-label="Select tax jurisdiction"
-              className={`h-9 pl-2.5 pr-2 inline-flex items-center gap-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                isPrimaryNg
-                  ? 'border-[#EAB308] bg-[#EAB308]/12 text-[var(--text-primary)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-cobalt)]'
-              }`}
+              className="h-9 pl-2.5 pr-2 inline-flex items-center gap-2 text-xs font-semibold rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-cobalt)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <CountryFlag code={profile.code} />
-              <span>{profile.code}</span>
-              {isPrimaryNg && (
-                <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#EAB308] text-[#0F172A] leading-none">
-                  Primary
-                </span>
-              )}
+              <span>{profile.countryName} ({profile.code})</span>
               <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-secondary)] transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -619,34 +654,12 @@ export function TaxAnalysisSheet({
                           </span>
                         </span>
                       </span>
-                      {p.code === 'NG' && (
-                        <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#EAB308] text-[#0F172A] shrink-0">
-                          Primary
-                        </span>
-                      )}
                     </button>
                   );
                 })}
               </div>
             )}
           </div>
-
-          {/* Optional Convert to NGN Toggle for Diaspora / Cross-Border Users */}
-          {!isPrimaryNg && (
-            <button
-              type="button"
-              onClick={() => setConvertToNgn((v) => !v)}
-              aria-pressed={convertToNgn}
-              className={`h-9 px-2.5 inline-flex items-center gap-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                convertToNgn
-                  ? 'border-[#EAB308] bg-[#EAB308]/12 text-[var(--text-primary)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <CountryFlag code="NG" className="w-4 h-2.5 rounded-[1px] shrink-0" />
-              <span>Convert to NGN</span>
-            </button>
-          )}
 
           <button
             type="button"
@@ -1342,7 +1355,7 @@ export function TaxAnalysisSheet({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           <DoughnutAllocationChart
             title="Tax & Allocation Breakdown"
-            subtitle={`Net Take-Home, ${profile.code === 'NG' ? 'PAYE Tax' : 'Tax'}, Statutory & Rent Reliefs`}
+            subtitle={`Net Take-Home, ${profile.code === 'NG' ? 'PAYE Tax' : 'Tax'}, and Statutory Reliefs`}
             segments={buildAllocationDoughnut(statutoryResult, profile)}
             currency={profile.currency}
             centerLabel="Gross Base"
@@ -1350,7 +1363,7 @@ export function TaxAnalysisSheet({
           />
           <FunnelWaterfallChart
             title="Income-to-Net Waterfall Tunnel"
-            subtitle="Retention % across deductions, chargeable band, tax & net cash"
+            subtitle="Retention % across deductions, taxable base, tax & net cash"
             stages={buildFunnelStages(statutoryResult, profile)}
             currency={profile.currency}
           />
@@ -1362,7 +1375,7 @@ export function TaxAnalysisSheet({
             title={columnMode === 'countries' ? 'Multi-Country Tax Comparison' : 'Quarterly Tax & Net Pacing'}
             subtitle={
               columnMode === 'countries'
-                ? `Indicative equivalent across NG, UK, CA, CN & US (${profile.currency})`
+                ? `Indicative equivalent across supported countries (${profile.currency})`
                 : `Projected ${selectedTaxYear} quarterly tax liability & net cash (${profile.currency})`
             }
             data={
@@ -1374,7 +1387,7 @@ export function TaxAnalysisSheet({
             primaryLabel="Estimated Tax"
             secondaryLabel="Net Take-Home"
             modeOptions={[
-              { key: 'countries', label: 'NG vs Global' },
+              { key: 'countries', label: 'All Countries' },
               { key: 'quarterly', label: 'Quarterly' },
             ]}
             activeMode={columnMode}
@@ -1384,8 +1397,8 @@ export function TaxAnalysisSheet({
             title={barMode === 'reliefs' ? 'Tax Relief Caps & Deductions' : 'Top Income Streams'}
             subtitle={
               barMode === 'reliefs'
-                ? `${profile.code} primary allowances, pension/NHF & rent relief headroom`
-                : 'Ranked sheet inflows with active NG primary highlight'
+                ? `${profile.countryName} statutory allowances and deductions`
+                : 'Ranked sheet inflows'
             }
             data={buildReliefAndStreamBars(profile, statutoryResult, rows, barMode)}
             currency={profile.currency}

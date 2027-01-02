@@ -50,7 +50,7 @@ export function buildMultiCountryColumns(
 
     return {
       id: p.code,
-      label: p.code === 'NG' ? 'NG ★' : p.code,
+      label: p.code,
       sublabel: `${p.countryName} (${p.effectiveDate.slice(0, 4)} · ${res.effectiveRate.toFixed(1)}% eff.)`,
       primary: Math.round(taxInDisplay),
       secondary: Math.round(netInDisplay),
@@ -288,7 +288,7 @@ export function buildReliefAndStreamBars(
         label: r.label,
         value: r.income,
         meta: r.deduction > 0 ? `-${formatCurrency(r.deduction, profile.currency, { compact: true })} relief` : undefined,
-        highlight: profile.code === 'NG' && i === 0,
+        highlight: i === 0,
       }));
   }
 

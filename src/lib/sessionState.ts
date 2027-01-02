@@ -10,6 +10,8 @@ export const ALLOWED_WORKSPACE_TABS = [
   'overview',
   'income',
   'expenses',
+  'statements',
+  'b2b',
   'tax',
   'receipts',
   'reports',

@@ -32,9 +32,9 @@ const BENEFITS = [
 ];
 
 const SAMPLE_ROWS = [
-  { date: '12 Dec', label: 'Design Retainer', category: 'Consulting', amount: '+₦1,250,000', positive: true },
-  { date: '10 Dec', label: 'Cloud Hosting', category: 'Software', amount: '−₦145,000', positive: false },
-  { date: '08 Dec', label: 'Advisory Invoice', category: 'Services', amount: '+₦850,000', positive: true },
+  { date: '12 Dec', label: 'Design Retainer', category: 'Consulting', amount: '+1,250', positive: true },
+  { date: '10 Dec', label: 'Cloud Hosting', category: 'Software', amount: '−145', positive: false },
+  { date: '08 Dec', label: 'Advisory Invoice', category: 'Services', amount: '+850', positive: true },
 ];
 
 export function DashboardSnapshotSection() {
@@ -140,10 +140,10 @@ export function DashboardSnapshotSection() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-display text-sm sm:text-base font-extrabold leading-tight">
-                      Welcome back, Adaobi
+                      Welcome back, Jordan
                     </p>
                     <p className="text-[10px] text-[var(--text-secondary)]">
-                      NGN (₦) · Sample figures labeled Example
+                      Your chosen currency · Illustrative example
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#111418] text-white dark:bg-[#CCFF33] dark:text-[#111418] text-[10px] font-bold">
@@ -157,7 +157,7 @@ export function DashboardSnapshotSection() {
                   <div className="rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] p-2.5 sm:p-3 min-w-0">
                     <p className="text-[9px] sm:text-[10px] text-[var(--text-secondary)] truncate">Total Income</p>
                     <p className="font-display text-xs sm:text-sm font-extrabold tabular-nums mt-0.5 truncate">
-                      ₦12.4M
+                      12,400
                     </p>
                     <svg viewBox="0 0 80 22" className="w-full h-4 mt-1.5" aria-hidden="true">
                       <polyline
@@ -174,7 +174,7 @@ export function DashboardSnapshotSection() {
                   <div className="rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] p-2.5 sm:p-3 min-w-0">
                     <p className="text-[9px] sm:text-[10px] text-[var(--text-secondary)] truncate">Total Expenses</p>
                     <p className="font-display text-xs sm:text-sm font-extrabold tabular-nums text-[var(--accent-danger)] mt-0.5 truncate">
-                      ₦3.82M
+                      3,820
                     </p>
                     <svg viewBox="0 0 80 22" className="w-full h-4 mt-1.5" aria-hidden="true">
                       <polyline
@@ -190,7 +190,7 @@ export function DashboardSnapshotSection() {
                   <div className="rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] p-2.5 sm:p-3 min-w-0">
                     <p className="text-[9px] sm:text-[10px] text-[var(--text-secondary)] truncate">Est. Tax</p>
                     <p className="font-display text-xs sm:text-sm font-extrabold tabular-nums mt-0.5 truncate">
-                      ₦1.69M
+                      1,690
                     </p>
                     <svg viewBox="0 0 80 22" className="w-full h-4 mt-1.5" aria-hidden="true">
                       <polyline

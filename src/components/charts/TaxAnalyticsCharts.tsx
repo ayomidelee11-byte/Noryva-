@@ -187,7 +187,7 @@ export function DoughnutAllocationChart({
   title: string;
   subtitle: string;
   segments: DoughnutSegment[];
-  currency: CurrencyCode;
+  currency: CurrencyCode | '';
   centerLabel: string;
   centerValue: number;
 }) {
@@ -343,7 +343,7 @@ export function FunnelWaterfallChart({
   title: string;
   subtitle: string;
   stages: FunnelStage[];
-  currency: CurrencyCode;
+  currency: CurrencyCode | '';
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const maxVal = Math.max(1, ...stages.map((s) => s.value));
@@ -431,7 +431,7 @@ export function ColumnComparisonChart({
   title: string;
   subtitle: string;
   data: ColumnDatum[];
-  currency: CurrencyCode;
+  currency: CurrencyCode | '';
   primaryLabel: string;
   secondaryLabel?: string;
   modeOptions?: Array<{ key: string; label: string }>;
@@ -603,7 +603,7 @@ export function RankedBarChart({
   title: string;
   subtitle: string;
   data: RankedBarDatum[];
-  currency: CurrencyCode;
+  currency: CurrencyCode | '';
   modeOptions?: Array<{ key: string; label: string }>;
   activeMode?: string;
   onModeChange?: (key: string) => void;
@@ -711,7 +711,7 @@ export function CashflowLineChart({
   title: string;
   subtitle: string;
   seriesByTimeframe: Partial<Record<LineTimeframe, LineDatum[]>>;
-  currency: CurrencyCode;
+  currency: CurrencyCode | '';
   primaryLabel?: string;
   secondaryLabel?: string;
   strokeColor?: string;

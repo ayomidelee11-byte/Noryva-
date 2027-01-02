@@ -43,7 +43,7 @@ export interface PriorityTicketItem {
 
 interface ReportsCalendarViewProps {
   userId: string;
-  countryCode: CountryCode;
+  countryCode: CountryCode | '';
   accountMode: AccountMode;
   receiptCount: number;
   calendarItems: CalendarItem[];
@@ -135,7 +135,7 @@ export function ReportsCalendarView({
   const [submittingTicket, setSubmittingTicket] = useState(false);
   const [ticketError, setTicketError] = useState<string | null>(null);
 
-  const rule = TAX_RULES[countryCode] || TAX_RULES.NG;
+  const rule = countryCode ? TAX_RULES[countryCode] || null : null;
   const statutoryPreviewCount = getStatutoryDeadlinesForCountry(countryCode, accountMode).length;
 
   const filteredCalendar = useMemo(() => {
@@ -203,7 +203,9 @@ export function ReportsCalendarView({
           Reports &amp; Tax Calendar
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-          Generate downloadable financial packs and track filing compliance milestones for {rule.countryName}.
+          {rule
+            ? `Generate downloadable financial packs and track filing compliance milestones for ${rule.countryName}.`
+            : 'Generate downloadable financial packs and select your country in Settings to load filing milestones.'}
         </p>
       </div>
 

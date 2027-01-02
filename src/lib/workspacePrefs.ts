@@ -339,8 +339,8 @@ export interface ExpertWaitlistPayload {
   uid: string;
   email: string;
   accountMode: AccountMode;
-  countryCode: CountryCode;
-  currency: CurrencyCode;
+  countryCode: CountryCode | '';
+  currency: CurrencyCode | '';
   selectedScopes: string[];
   note: string;
 }

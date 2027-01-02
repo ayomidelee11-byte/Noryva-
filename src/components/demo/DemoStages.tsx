@@ -25,8 +25,8 @@ function clamp(v: number, min = 0, max = 1) {
   return Math.max(min, Math.min(max, v));
 }
 
-function formatNgn(val: number) {
-  return `₦${Math.round(val).toLocaleString('en-NG')}`;
+function formatAmount(val: number) {
+  return Math.round(val).toLocaleString('en-US');
 }
 
 export function DemoStageScene({ chapterId, progress }: DemoStageProps) {
@@ -102,7 +102,7 @@ function OverviewScene({ progress }: { progress: number }) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[10px] uppercase tracking-[0.12em] text-[#5B616E] font-semibold">
-              Primary Currency · NGN (₦)
+              Multi-Currency Workspace
             </p>
             <h3 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#111418]">
               Financial Overview
@@ -117,9 +117,9 @@ function OverviewScene({ progress }: { progress: number }) {
         {/* KPI Strip */}
         <div className="grid grid-cols-3 gap-2.5">
           {[
-            { label: 'Total Income', value: formatNgn(revenue), delta: '+14.2%', color: 'text-[#059669]', bar: 'bg-[#111418]' },
-            { label: 'Expenses', value: formatNgn(expenses), delta: '-4.8%', color: 'text-[#C4211D]', bar: 'bg-[#C4211D]' },
-            { label: 'Net Cash Flow', value: formatNgn(net), delta: '+21.6%', color: 'text-[#111418]', bar: 'bg-[#CCFF33]' },
+            { label: 'Total Income', value: formatAmount(revenue / 100), delta: '+14.2%', color: 'text-[#059669]', bar: 'bg-[#111418]' },
+            { label: 'Expenses', value: formatAmount(expenses / 100), delta: '-4.8%', color: 'text-[#C4211D]', bar: 'bg-[#C4211D]' },
+            { label: 'Net Cash Flow', value: formatAmount(net / 100), delta: '+21.6%', color: 'text-[#111418]', bar: 'bg-[#CCFF33]' },
           ].map((kpi) => (
             <div
               key={kpi.label}
@@ -203,33 +203,30 @@ function OverviewScene({ progress }: { progress: number }) {
 /* 02. Multi-Jurisdiction Tax Calculator                                      */
 /* -------------------------------------------------------------------------- */
 function TaxScene({ progress }: { progress: number }) {
-  const showUk = progress >= 0.78;
-  const rentRelief = progress >= 0.48 ? 500000 : 300000;
-  const pension = progress >= 0.48 ? 960000 : 720000;
-  const gross = 12000000;
-  const chargeable = gross - pension - rentRelief;
-  const estTax = showUk ? 12420 : chargeable === 10540000 ? 1687200 : 1785400;
+  const showSecond = progress >= 0.65;
+  const yr = new Date().getFullYear();
 
   const countries = [
-    { code: 'NG', label: 'NG · Primary', active: !showUk, primary: true },
-    { code: 'UK', label: 'UK', active: showUk, primary: false },
-    { code: 'CA', label: 'CA', active: false, primary: false },
-    { code: 'CN', label: 'CN', active: false, primary: false },
-    { code: 'US', label: 'US', active: false, primary: false },
+    { code: 'CA', label: 'CA', active: false },
+    { code: 'CN', label: 'CN', active: false },
+    { code: 'GH', label: 'GH', active: false },
+    { code: 'NG', label: 'NG', active: false },
+    { code: 'UK', label: 'UK', active: showSecond },
+    { code: 'US', label: 'US', active: !showSecond },
   ];
 
-  const rows = showUk
+  const rows = showSecond
     ? [
-        { item: 'Gross Annual Income', rule: `HMRC ${new Date().getFullYear()}/${String(new Date().getFullYear() + 1).slice(-2)}`, value: '£62,000' },
-        { item: 'Personal Allowance', rule: '0% band', value: '£12,570' },
-        { item: 'Pension Contribution', rule: 'Relief', value: '£4,000' },
-        { item: 'Estimated Income Tax', rule: '20% / 40% progressive', value: '£12,420', highlight: true },
+        { item: 'Gross Annual Income', rule: `Local Schedule · ${yr}`, value: '62,000' },
+        { item: 'Personal Allowance', rule: '0% band', value: '12,570' },
+        { item: 'Pension Contribution', rule: 'Eligible Relief', value: '4,000' },
+        { item: 'Estimated Income Tax', rule: 'Progressive bands', value: '12,420', highlight: true },
       ]
     : [
-        { item: 'Gross Annual Income', rule: `NTA 2025 · ${new Date().getFullYear()}`, value: formatNgn(gross) },
-        { item: 'Pension / NHF / NHIS', rule: 'Statutory Relief', value: formatNgn(pension) },
-        { item: 'Rent Relief (20% cap)', rule: 'Max ₦500,000', value: formatNgn(rentRelief) },
-        { item: 'Estimated Annual PAYE', rule: '0%–25% progressive', value: formatNgn(estTax), highlight: true },
+        { item: 'Gross Annual Income', rule: `Selected Country · ${yr}`, value: '85,000' },
+        { item: 'Standard Allowance', rule: 'Statutory Relief', value: '14,600' },
+        { item: 'Eligible Adjustments', rule: 'Deductions', value: '6,400' },
+        { item: 'Estimated Annual Tax', rule: 'Progressive bands', value: '13,200', highlight: true },
       ];
 
   return (
@@ -241,7 +238,7 @@ function TaxScene({ progress }: { progress: number }) {
             Excel-Style Tax Analysis Grid
           </p>
           <h3 className="font-display text-base font-bold text-[#111418]">
-            {showUk ? `United Kingdom (GBP £) · ${new Date().getFullYear()}` : 'Nigeria (NGN ₦) · NTA 2025 Rules'}
+            {showSecond ? `Step 2 · Local Rules Loaded · ${yr}` : `Step 1 · Select Your Country · ${yr}`}
           </h3>
         </div>
 
@@ -250,11 +247,7 @@ function TaxScene({ progress }: { progress: number }) {
             <div
               key={c.code}
               className={`px-2.5 py-1 text-[10px] font-semibold rounded-full transition-colors duration-300 ${
-                c.active
-                  ? c.primary
-                    ? 'bg-[#CCFF33] text-[#111418]'
-                    : 'bg-[#111418] text-white'
-                  : 'text-[#5B616E]'
+                c.active ? 'bg-[#CCFF33] text-[#111418]' : 'text-[#5B616E]'
               }`}
             >
               {c.label}
@@ -288,10 +281,10 @@ function TaxScene({ progress }: { progress: number }) {
         </div>
         <div className="bg-[#0D1326] text-white px-3.5 py-2.5 flex items-center justify-between text-[11px]">
           <span className="text-[#AEB6D0]">
-            {showUk ? `Illustrative estimate · UK-HMRC-${new Date().getFullYear()}.1` : `Zero-rate band: ₦0 – ₦800,000 · NG-NTA2025-${new Date().getFullYear()}.1`}
+            Illustrative estimate · Only selected country rules apply
           </span>
           <span className="font-semibold text-[#CCFF33] tabular-nums">
-            {showUk ? 'Effective: 20.0%' : `Effective: ${((estTax / gross) * 100).toFixed(2)}%`}
+            {showSecond ? 'Effective: 20.0%' : 'Effective: 15.5%'}
           </span>
         </div>
       </div>
@@ -347,10 +340,10 @@ function ExportsScene({ progress }: { progress: number }) {
           <div className="flex items-center justify-between pb-3 border-b border-black/10">
             <div>
               <p className="font-display text-sm font-bold text-[#111418]">
-                Noryva_Tax_Summary_NG_{new Date().getFullYear()}.{activeFmt}
+                Noryva_Tax_Summary_{new Date().getFullYear()}.{activeFmt}
               </p>
               <p className="text-[11px] text-[#5B616E] mt-0.5">
-                Jurisdiction: Nigeria (NG) · Currency: NGN (₦) · Tax Year: {new Date().getFullYear()}
+                Jurisdiction: Selected Country · Currency: Local · Tax Year: {new Date().getFullYear()}
               </p>
             </div>
             <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669]">
@@ -460,11 +453,11 @@ function SubscriptionScene({ progress }: { progress: number }) {
 /* -------------------------------------------------------------------------- */
 function AssistantScene({ progress }: { progress: number }) {
   const yr = new Date().getFullYear();
-  const question = `Summarize my ${yr} Nigeria tax reliefs and net pay.`;
+  const question = `Summarize my ${yr} deductions and net position.`;
   const typedLen = Math.round(question.length * clamp((progress - 0.08) / 0.34));
   const showAnswer = progress >= 0.48;
   const answer =
-    `Based on your 12 recorded entries under NG-NTA2025-${yr}.1: gross income is ₦12,000,000. After ₦960,000 pension relief and the ₦500,000 capped rent relief, your illustrative PAYE estimate is ₦1,687,200 (14.06% effective rate), leaving ₦10,312,800 net.`;
+    `Based on your 12 recorded entries for ${yr}: total inflows are 85,000. After 14,600 standard allowance and 6,400 eligible deductions, your illustrative tax estimate is 13,200 (15.5% effective rate), leaving 71,800 net.`;
   const shownAnswer = showAnswer ? answer.slice(0, Math.round(answer.length * clamp((progress - 0.48) / 0.36))) : '';
 
   return (
@@ -473,7 +466,7 @@ function AssistantScene({ progress }: { progress: number }) {
       <div className="flex-1 p-5 hidden sm:flex flex-col justify-between opacity-55">
         <div>
           <p className="text-[10px] uppercase tracking-wider text-[#5B616E] font-semibold">Active Workspace</p>
-          <p className="font-display text-lg font-bold mt-1">₦12,000,000 Gross · NG {yr}</p>
+          <p className="font-display text-lg font-bold mt-1">85,000 Gross · {yr}</p>
         </div>
         <div className="space-y-2">
           {[72, 48, 86, 62].map((w, i) => (
@@ -494,7 +487,7 @@ function AssistantScene({ progress }: { progress: number }) {
               </div>
               <div>
                 <p className="text-xs font-bold text-[#111418]">Noryva Guided Assistant</p>
-                <p className="text-[10px] text-[#5B616E]">Grounded · NG-NTA2025-{yr}.1</p>
+                <p className="text-[10px] text-[#5B616E]">Grounded · Selected Country {yr}</p>
               </div>
             </div>
             <Sparkles className="w-4 h-4 text-[#111418]" />
@@ -537,7 +530,7 @@ function AssistantScene({ progress }: { progress: number }) {
 function RecapScene({ progress }: { progress: number }) {
   const items = [
     'Live multi-currency dashboard & sparkline KPIs',
-    'Nigeria NTA 2025 + UK, CA, CN & US multi-year modeling',
+    'Country-specific profiles across Canada, China, Ghana, Nigeria, UK & US',
     'One-click .xlsx, .csv, .pdf & .png document exports',
     'Flexible plans & grounded AI financial assistant',
   ];

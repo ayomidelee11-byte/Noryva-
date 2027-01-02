@@ -9,7 +9,7 @@ interface LegalPageProps {
   onNavigate: (target: '/' | '/privacy' | '/terms' | '/help' | '/login' | '/feedback') => void;
 }
 
-const LAST_UPDATED = 'December 30, 2026';
+const LAST_UPDATED = 'January 1, 2027';
 
 export function LegalPage({ page, onNavigate }: LegalPageProps) {
   const isPrivacy = page === 'privacy';
@@ -150,14 +150,32 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                   share one, and your account ID if you are signed in.
                 </li>
                 <li>
+                  <strong className="text-[var(--text-primary)]">Uploaded bank statements:</strong>{' '}
+                  If you use Bank Statement Upload, we store the CSV, Excel, or PDF files you choose
+                  to upload in private storage along with extracted dates, descriptions, money in,
+                  money out, duplicate/unreadable flags, category/non-taxable tags (such as loans or
+                  own transfers), review status, and whether you granted explicit AI consent.
+                </li>
+                <li>
+                  <strong className="text-[var(--text-primary)]">B2B Workspace records:</strong>{' '}
+                  If you enable the B2B Workspace, we store your business profile (legal name,
+                  contact email, optional Tax ID/TIN, country, currency, and address), mutual
+                  connection invitations, shared invoices (line items, VAT, and withholding tax
+                  inputs), comments, attached credit notes and receipts, and an immutable change
+                  history (audit trail).
+                </li>
+                <li>
                   <strong className="text-[var(--text-primary)]">Browser preferences:</strong>{' '}
-                  Local theme preference (light or dark mode) and Supabase session tokens stored by
-                  your browser so you stay signed in.
+                  Local theme preference (light or dark mode), resume-where-you-stopped workspace
+                  navigation, unfinished form drafts tied to your account (cleared when saved or on
+                  logout), and Supabase session tokens stored by your browser so you stay signed in.
                 </li>
               </ul>
               <p>
-                Noryva does <strong className="text-[var(--text-primary)]">not</strong> connect to
-                your bank accounts, store bank login credentials, or collect card numbers directly.
+                Noryva does <strong className="text-[var(--text-primary)]">not</strong> connect
+                directly to your bank accounts, and we will{' '}
+                <strong className="text-[var(--text-primary)]">never</strong> ask for your bank
+                password, card PIN, OTP, card numbers, or BVN.
               </p>
             </section>
 
@@ -167,7 +185,9 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               </h2>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>Create, authenticate, and protect your account (including email confirmation).</li>
-                <li>Display your income, expense, cash flow charts, and tax estimate calculations.</li>
+                <li>Display your income, expense, cash flow charts, and tax estimate calculations (including confirmed-only totals from uploaded bank statements).</li>
+                <li>Flag duplicate or unreadable bank statement rows and separate non-taxable credits (such as loans, refunds, or own-account transfers) for your review.</li>
+                <li>Enable mutual-consent B2B invoicing, VAT and withholding tax tracking, credit note/receipt attachments, comments, and immutable audit history.</li>
                 <li>Generate CSV, PDF, and PNG exports (including quarterly and annual tax reports).</li>
                 <li>Enforce plan entitlements and AI question quotas on the server.</li>
                 <li>Answer questions you ask in the AI Assistant using aggregated summary totals.</li>
@@ -185,12 +205,18 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               </h2>
               <p>
                 Core account, profile, wallet, subscription, financial transaction, tax assessment,
-                calendar, AI conversation, export, and feedback records are stored in{' '}
+                calendar, AI conversation, export, feedback, bank statement metadata, and B2B
+                Workspace records are stored in{' '}
                 <strong className="text-[var(--text-primary)]">Supabase PostgreSQL</strong> with
                 Row Level Security (RLS) so each signed-in user can only access their own records.
-                Feedback submissions are locked down with RLS so users cannot read anyone
-                else&apos;s feedback; only authorized administrators can view and resolve them via
-                the admin console.
+                Uploaded bank statement files and B2B attachments (credit notes and receipts) are
+                stored in private Supabase Storage buckets (<code>bank-statements</code> and{' '}
+                <code>b2b-attachments</code>) accessed only through short-lived signed links. In the
+                B2B Workspace, both businesses must accept an invitation before exchanging invoices,
+                draft invoices remain private to the sender, and each business sees only what has
+                been shared with it. Feedback submissions are locked down with RLS so users cannot
+                read anyone else&apos;s feedback; only authorized administrators can view and resolve
+                them via the admin console.
               </p>
               <p>
                 Priority support tickets and basic server audit events are currently held in
@@ -224,9 +250,13 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                   <strong className="text-[var(--text-primary)]">Google Gemini API (AI provider):</strong>{' '}
                   When you send a message to the Noryva Assistant, we send your question, recent
                   conversation context, and an aggregated snapshot (totals, top categories, review
-                  count, tax estimate, and rule version)—not your raw line-by-line bank files or
-                  password—to generate an explanation. It is also used server-side to synthesize
-                  audio for the optional platform walkthrough.
+                  count, tax estimate, and rule version)—not your raw bank files or password—to
+                  generate an explanation. For <strong className="text-[var(--text-primary)]">Bank Statement Upload</strong>,
+                  CSV and Excel files are parsed 100% locally in your browser with no AI provider
+                  involved. Statement descriptions (with account, card, and ID digit sequences
+                  masked) or PDF statement files are sent to Google Gemini API (configured with{' '}
+                  <code>store: false</code>) <strong className="text-[var(--text-primary)]">only if you actively check the consent box</strong>{' '}
+                  before running AI category suggestions or PDF extraction.
                 </li>
                 <li>
                   <strong className="text-[var(--text-primary)]">Email delivery / Custom SMTP provider:</strong>{' '}
@@ -249,7 +279,10 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               <p>
                 Your account profile and financial records remain stored while your account is
                 active so you can return to them across sessions and tax years. Individual income,
-                expense, and calendar entries can be removed inside the workspace anytime.
+                expense, calendar entries, and uploaded bank statement files (together with their
+                unconfirmed staging rows) can be deleted directly inside the workspace at any time.
+                B2B Workspace audit trail entries are append-only and remain retained so both
+                participating businesses have a reliable record of shared invoice changes.
               </p>
             </section>
 
@@ -342,9 +375,9 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 Viewing pages, saving records, and failed calculations do not use points. Once your 3 free tries are used, you can still log in and view saved records, while new calculations, AI questions, and exports require a paid plan. Paid plans are priced in USD as follows:
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
-                <li><strong className="text-[var(--text-primary)]">Weekly:</strong> $9 per week (20 AI questions per week, Nigeria calculator, PDF export).</li>
+                <li><strong className="text-[var(--text-primary)]">Weekly:</strong> $9 per week (20 AI questions per week, tax calculator for your selected country, PDF export).</li>
                 <li><strong className="text-[var(--text-primary)]">Monthly:</strong> $24 per month (150 AI questions per month, spreadsheet workspace, CSV export).</li>
-                <li><strong className="text-[var(--text-primary)]">Quarterly:</strong> $59 per quarter (600 AI questions per quarter, PNG export, quarterly tax summary report, Nigeria &amp; Ghana calculators, advanced graphs).</li>
+                <li><strong className="text-[var(--text-primary)]">Quarterly:</strong> $59 per quarter (600 AI questions per quarter, PNG export, quarterly tax summary report, multi-country comparison &amp; switching, advanced graphs).</li>
                 <li><strong className="text-[var(--text-primary)]">Yearly:</strong> $199 per year (3,000 AI questions per year, all supported countries, annual tax report, priority support).</li>
               </ul>
               <p>
@@ -393,12 +426,14 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               </p>
               <p>
                 All tax figures, band breakdowns, effective rates, reference currency conversions,
-                and PDF/CSV/Excel/PNG reports are <strong className="text-[var(--text-primary)]">illustrative estimates</strong>{' '}
+                confirmed bank statement tax estimates, VAT and withholding tax (WHT) invoice
+                calculations, and PDF/CSV/Excel/PNG reports are{' '}
+                <strong className="text-[var(--text-primary)]">illustrative estimates or user-entered inputs</strong>{' '}
                 built from simplified rule metadata. Actual tax obligations depend on official
                 legislation, personal reliefs, residency status, and local authority assessments
                 (such as NRS / State IRS in Nigeria, GRA in Ghana, HMRC, IRS, or CRA). Always verify
-                figures with a qualified tax professional or the relevant tax authority before
-                filing or making payments.
+                applicable VAT, WHT, and income tax rates with a qualified tax professional or the
+                relevant tax authority before filing, issuing statutory invoices, or making payments.
               </p>
             </section>
 
@@ -413,6 +448,8 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
                 <li>Access another user&apos;s workspace, admin routes, or data without authorization.</li>
                 <li>Reverse-engineer, overload, scrape, or disrupt the app or its APIs.</li>
                 <li>Share your account credentials or use Noryva to upload malicious content.</li>
+                <li>Upload bank statements you are not legally authorized to access, or submit bank passwords, PINs, OTPs, or BVN inside any field or file note.</li>
+                <li>Send fraudulent, deceptive, or unauthorized invoices through the B2B Workspace, or attempt to access another business&apos;s private records.</li>
               </ul>
               <p>
                 We may suspend or terminate access if an account violates these terms or creates a
@@ -426,23 +463,34 @@ export function LegalPage({ page, onNavigate }: LegalPageProps) {
               </h2>
               <p>
                 The Noryva Assistant explains and summarizes the financial totals and rule metadata
-                you provide in the app. AI-generated text can still contain errors or omissions and
-                must never be relied on as legal, financial, or filing advice. Do not enter
-                sensitive secrets (such as bank passwords, card numbers, or BVN/NIN) into the
-                assistant chat.
+                you provide in the app. Optional AI-assisted bank statement extraction (for PDF
+                statements) and category suggestions run only after your explicit consent and are
+                meant to speed up review—always inspect and confirm every row before saving.
+                AI-generated text can contain errors or omissions and must never be relied on as
+                legal, financial, or filing advice. Do not enter sensitive secrets (such as bank
+                passwords, card numbers, OTPs, or BVN/NIN) into the assistant chat or file notes.
               </p>
             </section>
 
             <section id="availability-ip" className="space-y-3 scroll-mt-20">
               <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                6. Your data &amp; service availability
+                6. Your data, B2B sharing &amp; service availability
               </h2>
               <p>
-                You retain ownership of the financial records you enter into Noryva. Noryva and its
-                interface, branding, tax calculator code, and templates remain owned by Michael
-                Omotayo (operating as Noryva). We aim to keep the service reliable, but we do not
-                guarantee uninterrupted uptime or error-free operation during maintenance, updates,
-                or third-party outages.
+                You retain ownership of the financial records, bank statements, and attachments you
+                enter into Noryva. In the B2B Workspace, both businesses must accept an invitation
+                before exchanging invoices. Draft invoices remain private to the sender, and
+                receiving businesses may confirm, dispute, comment, or attach receipts/credit notes
+                without altering the sender&apos;s invoice amounts. All B2B status changes, comments,
+                and attachments are recorded in an immutable audit log visible only to the
+                participating businesses. Noryva is a collaboration tool and is not a party to
+                commercial agreements or payment disputes between businesses.
+              </p>
+              <p>
+                Noryva and its interface, branding, tax calculator code, and templates remain owned
+                by Michael Omotayo (operating as Noryva). We aim to keep the service reliable, but
+                we do not guarantee uninterrupted uptime or error-free operation during maintenance,
+                updates, or third-party outages.
               </p>
             </section>
 

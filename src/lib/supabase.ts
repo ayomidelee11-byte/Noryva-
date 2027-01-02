@@ -483,17 +483,18 @@ export async function ensureUserProvisioned(
       email: existingProfile.email,
       displayName: existingProfile.display_name,
       photoURL: existingProfile.photo_url || undefined,
-      countryCode: (existingProfile.country_code as CountryCode) || 'NG',
-      defaultCurrency: (existingProfile.default_currency as CurrencyCode) || 'NGN',
+      countryCode: (existingProfile.country_code as CountryCode) || '',
+      defaultCurrency: (existingProfile.default_currency as CurrencyCode) || '',
       userType: (existingProfile.user_type as UserType) || 'freelancer',
       filingStatus: (existingProfile.filing_status as FilingStatus) || 'sole_proprietor',
       createdAt: existingProfile.created_at,
       updatedAt: existingProfile.updated_at,
     };
   } else {
-    // Fallback if trigger hasn't fired yet
-    const countryCode: CountryCode = defaults?.countryCode || 'NG';
-    const defaultCurrency: CurrencyCode = defaults?.defaultCurrency || TAX_RULES[countryCode]?.currency || 'NGN';
+    // Fallback if trigger hasn't fired yet — leave country/currency unselected until chosen by user
+    const countryCode: CountryCode | '' = defaults?.countryCode || '';
+    const defaultCurrency: CurrencyCode | '' =
+      defaults?.defaultCurrency || (countryCode ? TAX_RULES[countryCode]?.currency || '' : '');
     const userType: UserType = defaults?.userType || 'freelancer';
     const displayName = (
       (user.user_metadata?.full_name as string | undefined) ||
@@ -508,8 +509,8 @@ export async function ensureUserProvisioned(
         email: user.email || 'user@noryva.com',
         display_name: displayName,
         photo_url: (user.user_metadata?.avatar_url as string | undefined) || null,
-        country_code: countryCode,
-        default_currency: defaultCurrency,
+        country_code: countryCode || null,
+        default_currency: defaultCurrency || null,
         user_type: userType,
         filing_status: 'sole_proprietor',
       })
@@ -522,8 +523,8 @@ export async function ensureUserProvisioned(
       email: inserted.email,
       displayName: inserted.display_name,
       photoURL: inserted.photo_url || undefined,
-      countryCode: inserted.country_code as CountryCode,
-      defaultCurrency: inserted.default_currency as CurrencyCode,
+      countryCode: (inserted.country_code as CountryCode) || '',
+      defaultCurrency: (inserted.default_currency as CurrencyCode) || '',
       userType: inserted.user_type as UserType,
       filingStatus: inserted.filing_status as FilingStatus,
       createdAt: inserted.created_at,
@@ -1110,7 +1111,7 @@ export async function logExportEventDoc(
 }
 
 /* -------------------------------------------------------------------------- */
-/* Sample Starter Data Seeder (Nigeria Default)                               */
+/* Sample Starter Data Seeder (Uses Selected Country & Currency Only)         */
 /* -------------------------------------------------------------------------- */
 
 export async function seedSampleFinancialWorkspace(
@@ -1118,13 +1119,16 @@ export async function seedSampleFinancialWorkspace(
   currency: CurrencyCode,
   countryCode: CountryCode
 ): Promise<void> {
+  if (!currency || !countryCode || !TAX_RULES[countryCode]) {
+    throw new Error('Please choose your country and currency before loading sample data.');
+  }
   const now = new Date();
   const y = now.getFullYear();
   const m = (offset: number) => {
     const d = new Date(y, now.getMonth() - offset, 12);
     return d.toISOString().slice(0, 10);
   };
-  const scale = currency === 'NGN' ? 1400 : currency === 'KES' ? 120 : currency === 'ZAR' ? 17 : 1;
+  const scale = currency === 'NGN' ? 1400 : currency === 'KES' ? 120 : currency === 'ZAR' ? 17 : currency === 'GHS' ? 15 : 1;
 
   const sampleIncome: Array<Omit<IncomeTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>> = [
     { amount: Math.round(6800 * scale), currency, date: m(0), source: 'Northstar Advisory Retainer', category: 'Retainer Contract', paymentMethod: 'Bank Transfer', status: 'verified', notes: 'Monthly product strategy retainer.' },
@@ -1147,7 +1151,7 @@ export async function seedSampleFinancialWorkspace(
     ...sampleExpenses.map((e) => addExpenseDoc(uid, e)),
   ]);
 
-  const rule = TAX_RULES[countryCode] || TAX_RULES.NG;
+  const rule = TAX_RULES[countryCode];
   await Promise.all(
     rule.upcomingDeadlines.slice(0, 3).map((d) =>
       addCalendarItemDoc(uid, {

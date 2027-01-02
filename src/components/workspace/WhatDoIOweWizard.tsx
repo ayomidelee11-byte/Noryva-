@@ -8,7 +8,7 @@ import {
 import type { CalendarItem, CountryCode } from '@/src/types';
 
 interface WhatDoIOweWizardProps {
-  countryCode: CountryCode;
+  countryCode: CountryCode | '';
   accountMode: AccountMode;
   onAddDeadlines: (
     items: Array<Omit<CalendarItem, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>
@@ -43,6 +43,7 @@ export function WhatDoIOweWizard({
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
 
   const obligations = useMemo<ObligationCard[]>(() => {
+    if (!countryCode) return [];
     if (countryCode !== 'NG') {
       const ds = getStatutoryDeadlinesForCountry(countryCode, mode);
       return [
@@ -155,6 +156,7 @@ export function WhatDoIOweWizard({
   }, [countryCode, mode, paysRent, turnoverBand, chargesVat, hasEmployees, paysContractors, soldAssets, oilAndGas]);
 
   const handleSeedFromWizard = async () => {
+    if (!countryCode) return;
     setAdding(true);
     setAddedNotice(null);
     try {
@@ -172,6 +174,19 @@ export function WhatDoIOweWizard({
       setAdding(false);
     }
   };
+
+  if (!countryCode) {
+    return (
+      <div className="noryva-card p-5 sm:p-6">
+        <h2 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+          What do I owe, and when?
+        </h2>
+        <p className="text-xs text-[var(--text-secondary)] mt-1">
+          Select your country in setup or Settings first to view matching obligations and filing dates.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="noryva-card p-5 sm:p-6 space-y-5">
@@ -234,7 +249,11 @@ export function WhatDoIOweWizard({
                 />
                 <span>
                   <strong className="text-[var(--text-primary)] block">I pay annual residential rent</strong>
-                  <span className="text-[var(--text-secondary)]">Checks Rent Relief eligibility (Nigeria).</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {countryCode === 'NG'
+                      ? 'Checks Rent Relief eligibility.'
+                      : 'Checks local rent or housing relief eligibility where applicable.'}
+                  </span>
                 </span>
               </label>
               <label className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-[var(--bg-panel-subtle)] cursor-pointer">

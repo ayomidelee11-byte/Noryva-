@@ -31,8 +31,8 @@ import {
 interface ProfileDraft {
   displayName: string;
   userType: UserType;
-  countryCode: CountryCode;
-  defaultCurrency: CurrencyCode;
+  countryCode: CountryCode | '';
+  defaultCurrency: CurrencyCode | '';
   filingStatus: FilingStatus;
 }
 
@@ -79,10 +79,10 @@ export function ProfileSettingsView({
 
   const [displayName, setDisplayName] = useState(savedDraft?.displayName ?? profile.displayName);
   const [userType, setUserType] = useState<UserType>(savedDraft?.userType ?? profile.userType);
-  const [countryCode, setCountryCode] = useState<CountryCode>(
+  const [countryCode, setCountryCode] = useState<CountryCode | ''>(
     savedDraft?.countryCode ?? profile.countryCode
   );
-  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>(
+  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode | ''>(
     savedDraft?.defaultCurrency ?? profile.defaultCurrency
   );
   const [filingStatus, setFilingStatus] = useState<FilingStatus>(
@@ -122,6 +122,10 @@ export function ProfileSettingsView({
     const cleanName = displayName.trim();
     if (!cleanName) {
       setError('Please enter your display name.');
+      return;
+    }
+    if (!countryCode || !defaultCurrency) {
+      setError('Please select your country and default currency.');
       return;
     }
     setSaving(true);
@@ -251,13 +255,15 @@ export function ProfileSettingsView({
                 Country / Tax Jurisdiction
               </span>
               <select
+                required
                 value={countryCode}
                 onChange={(e) => {
-                  setCountryCode(e.target.value as CountryCode);
+                  setCountryCode(e.target.value as CountryCode | '');
                   setSavedOk(false);
                 }}
                 className="w-full h-11 px-4 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
               >
+                <option value="">Select your country</option>
                 {JURISDICTION_LIST.map((j) => (
                   <option key={j.countryCode} value={j.countryCode}>
                     {j.countryName}
@@ -271,13 +277,15 @@ export function ProfileSettingsView({
                 Default Currency
               </span>
               <select
+                required
                 value={defaultCurrency}
                 onChange={(e) => {
-                  setDefaultCurrency(e.target.value as CurrencyCode);
+                  setDefaultCurrency(e.target.value as CurrencyCode | '');
                   setSavedOk(false);
                 }}
                 className="w-full h-11 px-4 text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#111418] dark:focus:ring-[#CCFF33]"
               >
+                <option value="">Select currency</option>
                 {CURRENCY_LIST.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.code} — {c.name}

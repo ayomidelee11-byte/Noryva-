@@ -29,7 +29,7 @@ import type { WorkspaceTaxPreferences } from '@/src/lib/workspacePrefs';
 import type { CountryCode } from '@/src/types';
 
 interface NigeriaPhaseSuiteProps {
-  countryCode: CountryCode;
+  countryCode: CountryCode | '';
   accountMode: AccountMode;
   taxPrefs: WorkspaceTaxPreferences;
   onChangeAccountMode: (mode: AccountMode) => void;
@@ -127,6 +127,20 @@ export function NigeriaPhaseSuite({
       </div>
     </div>
   );
+
+  if (!countryCode) {
+    return (
+      <div className="noryva-card p-5 sm:p-6 space-y-2">
+        <p className="text-xs font-semibold text-[var(--text-secondary)]">Account mode &amp; modular country rules</p>
+        <h2 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+          Select your country
+        </h2>
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+          Choose your country in Guided setup or Settings to load only its supported tax modules. Modules not yet available show &ldquo;Coming soon&rdquo;.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -522,7 +536,7 @@ export function NigeriaPhaseSuite({
         <div className="noryva-card p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
             <Calculator className="w-4 h-4 text-[var(--text-primary)]" />
-            <span>Active modules for {countryCode} (same modular plugin architecture as Nigeria)</span>
+            <span>Active modules for {countryCode}</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {modules.filter((m) => m.phase === 1).map((mod) => (
